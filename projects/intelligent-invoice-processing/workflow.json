@@ -38,7 +38,7 @@
       "typeVersion": 2.6,
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO invoices(vendor,invoice_number,invoice_date,currency,subtotal,tax,total,duplicate_key,status,flags,source_document_ref) VALUES($1,$2,$3::date,$4,$5,$6,$7,$8,CASE WHEN $9::jsonb='[]'::jsonb THEN 'ready_for_review' ELSE 'needs_review' END,$9::jsonb,$10) ON CONFLICT(duplicate_key) DO UPDATE SET status='duplicate_detected' RETURNING id,vendor,invoice_number,total,currency,status,flags;",
+        "query": "WITH inserted AS (\n INSERT INTO invoices(vendor,invoice_number,invoice_date,currency,subtotal,tax,total,duplicate_key,status,flags,source_document_ref)\n VALUES($1,$2,$3::date,$4,$5,$6,$7,$8,CASE WHEN $9::jsonb='[]'::jsonb THEN 'ready_for_review' ELSE 'needs_review' END,$9::jsonb,$10)\n ON CONFLICT(duplicate_key) DO NOTHING\n RETURNING id,vendor,invoice_number,total,currency,status,flags\n)\nSELECT id,vendor,invoice_number,total,currency,status,flags,FALSE AS duplicate FROM inserted\nUNION ALL\nSELECT id,vendor,invoice_number,total,currency,'duplicate_detected' AS status,flags,TRUE AS duplicate\nFROM invoices WHERE duplicate_key=$8 AND NOT EXISTS (SELECT 1 FROM inserted)\nLIMIT 1;",
         "options": {
           "queryReplacement": "={{ $json.params }}",
           "queryBatching": "single"
@@ -56,7 +56,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{json:{ok:true,invoiceId:$json.id,vendor:$json.vendor,invoiceNumber:$json.invoice_number,total:$json.total,currency:$json.currency,status:$json.status,flags:$json.flags,requiresApproval:$json.status!=='ready_for_review'}}];"
+        "jsCode": "return [{json:{ok:true,invoiceId:$json.id,vendor:$json.vendor,invoiceNumber:$json.invoice_number,total:$json.total,currency:$json.currency,status:$json.status,flags:$json.flags,duplicate:Boolean($json.duplicate),requiresApproval:$json.duplicate||$json.status!=='ready_for_review'}}];"
       },
       "position": [
         1140,
