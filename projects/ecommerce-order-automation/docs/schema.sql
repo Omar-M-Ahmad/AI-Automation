@@ -10,8 +10,8 @@ BEGIN
    RAISE EXCEPTION 'order items must be a non-empty JSON array';
  END IF;
  IF EXISTS (
-   SELECT 1 FROM jsonb_array_elements(p_items) item
-   WHERE COALESCE(NULLIF(btrim(item->>'sku'),''),'')='' 
+   SELECT 1 FROM jsonb_array_elements(p_items) AS items(item)
+   WHERE COALESCE(NULLIF(btrim(item->>'sku'),''),'')=''
       OR COALESCE((item->>'quantity')::INTEGER,0)<1
  ) THEN
    RAISE EXCEPTION 'each order item requires a SKU and positive integer quantity';
