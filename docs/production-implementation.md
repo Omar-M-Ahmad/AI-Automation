@@ -25,15 +25,15 @@ POST /orders/paid. The flow checks payload structure and calls a PostgreSQL func
 
 ### Website Monitoring
 
-A Schedule Trigger runs every five minutes, selects enabled sites, performs HTTP probes, normalizes the result, and persists checks. Seed monitored_sites using docs/seed.sql. The flow records request latency and availability checks; incident open/close transitions, alert deduplication and recovery notifications remain necessary before critical uptime use.
+A Schedule Trigger runs every five minutes, selects enabled sites, performs HTTP probes, normalizes the result, and persists checks. Seed monitored_sites using docs/seed.sql. The flow processes each monitored site independently, applies its configured timeout, and records failed probes as well as successful checks. Incident open/close transitions, alert deduplication and recovery notifications remain necessary before critical uptime use.
 
 ### Invoice Processing
 
-POST /invoices/extracted accepts normalized OCR fields. It validates required fields, totals, duplicate key and approval flags, then persists the invoice. Email/Drive intake and PDF OCR are upstream adapters and are not included in this workflow. Human finance approval is mandatory; do not auto-pay invoices based on model output.
+POST /invoices/extracted accepts normalized OCR fields. It validates required fields, totals, duplicate key and approval flags, then persists the invoice. Duplicate delivery returns a duplicate status without overwriting the original invoice's review/approval state. Email/Drive intake and PDF OCR are upstream adapters and are not included in this workflow. Human finance approval is mandatory; do not auto-pay invoices based on model output.
 
 ### Recruitment
 
-POST /recruitment/candidates requires consent, bounds CV size, creates an evidence-grounded AI summary, and persists a human-review record. It deliberately does not rank or reject candidates. Restrict CV access and apply retention/deletion policies.
+POST /recruitment/candidates requires consent, bounds CV size, creates an evidence-grounded AI summary, and persists a human-review record. Duplicate candidate delivery does not reset an existing review status. CV text is treated as untrusted input for the model. It deliberately does not rank or reject candidates. Restrict CV access and apply retention/deletion policies.
 
 ### Crypto Portfolio Tracker
 
