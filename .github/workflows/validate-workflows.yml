@@ -83,10 +83,11 @@ jobs:
             const knownNames = new Set(workflow.nodes.map(n => n.name));
             for (const [source, outputs] of Object.entries(workflow.connections || {})) {
               if (!knownNames.has(source)) errors.push(`${file}: connection source "${source}" does not exist`);
-              for (const group of Object.values(outputs || {})) {
-                if (!Array.isArray(group)) continue;
-                for (const edge of group) {
-                  for (const target of edge || []) {
+              for (const connections of Object.values(outputs || {})) {
+                if (!Array.isArray(connections)) continue;
+                for (const targets of connections) {
+                  if (!Array.isArray(targets)) continue;
+                  for (const target of targets) {
                     if (!knownNames.has(target.node)) errors.push(`${file}: connection target "${target.node}" does not exist`);
                   }
                 }
