@@ -25,6 +25,24 @@
         300
       ],
       "id": "30000000-0000-4000-8000-000000000002"
+    },
+    {
+      "name": "Persist failure event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO automation_errors(workflow_name,execution_id,failed_node,error_message,occurred_at) VALUES($1,$2,$3,$4,$5::timestamptz) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow,$json.executionId,$json.failedNode,$json.error,$json.occurredAt] }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        850,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003"
     }
   ],
   "connections": {
@@ -33,6 +51,17 @@
         [
           {
             "node": "Normalize failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize failure": {
+      "main": [
+        [
+          {
+            "node": "Persist failure event",
             "type": "main",
             "index": 0
           }

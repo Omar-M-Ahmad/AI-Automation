@@ -73,7 +73,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const raw=$json.choices?.[0]?.message?.content;if(!raw)throw new Error('LLM returned no content');let a;try{a=JSON.parse(raw)}catch{throw new Error('Invalid LLM JSON')};const s=$('Validate request').item.json;const cats=['billing','technical','account','delivery','complaint','general'];const category=cats.includes(a.category)?a.category:'general';const confidence=Math.max(0,Math.min(1,Number(a.confidence??0)));const requiresHuman=Boolean(a.requiresHuman)||confidence<0.65||category==='complaint';const priority=['low','normal','high'].includes(a.priority)?a.priority:'normal';const replyDraft=String(a.replyDraft??'').slice(0,2500);return [{json:{conversationId:s.conversationId,category,priority,requiresHuman,confidence,replyDraft,escalationReason:String(a.escalationReason??'').slice(0,500),params:[s.conversationId,s.customerId,s.message,category,priority,requiresHuman,replyDraft]}}];"
+        "jsCode": "const raw=$json.choices?.[0]?.message?.content;if(!raw)throw new Error('LLM returned no content');let a;try{a=JSON.parse(raw)}catch{throw new Error('Invalid LLM JSON')};const s=$('Validate request').item.json;const cats=['billing','technical','account','delivery','complaint','general'];const category=cats.includes(a.category)?a.category:'general';const confidence=Math.max(0,Math.min(1,Number(a.confidence??0)));const requiresHuman=Boolean(a.requiresHuman)||confidence<0.65||category==='complaint';const priority=['low','normal','high'].includes(a.priority)?a.priority:'normal';const replyDraft=String(a.replyDraft??'').slice(0,2500);return [{json:{conversationId:s.conversationId,category,priority,requiresHuman,confidence,replyDraft,escalationReason:String(a.escalationReason??'').slice(0,500),params:[s.conversationId,s.customerId,s.message,category,priority,requiresHuman,replyDraft,String(a.escalationReason??'Needs agent review'),JSON.stringify({category,confidence,priority})]}}];"
       },
       "position": [
         960,
@@ -87,7 +87,7 @@
       "typeVersion": 2.6,
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO support_conversations(conversation_id,customer_id,message,category,priority,requires_human,ai_reply) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,conversation_id,status;",
+        "query": "WITH saved AS (\n INSERT INTO support_conversations(conversation_id,customer_id,message,category,priority,requires_human,ai_reply)\n VALUES($1,$2,$3,$4,$5,$6,$7)\n RETURNING id,conversation_id,status\n), handoff AS (\n INSERT INTO support_handoffs(conversation_id,reason,priority,payload)\n SELECT $1,$8,$5,$9::jsonb FROM saved WHERE $6::boolean\n RETURNING id\n)\nSELECT saved.id,saved.conversation_id,saved.status,EXISTS(SELECT 1 FROM handoff) AS handoff_queued FROM saved;",
         "options": {
           "queryReplacement": "={{ $json.params }}",
           "queryBatching": "single"

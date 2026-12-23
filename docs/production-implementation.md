@@ -7,7 +7,7 @@ The six project exports now use real n8n integration nodes: HTTP Request, Postgr
 ## Required setup
 
 1. Apply the SQL file in each project's docs folder to a dedicated PostgreSQL database.
-2. Import shared/error-handler.workflow.json. Configure an alert destination in it and publish it.
+2. Apply shared/error-handler.schema.sql, import shared/error-handler.workflow.json, bind its Postgres credential, and publish it. This handler durably logs failures; connect an email/Telegram/Slack node after the database write for paging.
 3. Import the project workflow and select your Postgres credential on every Postgres node.
 4. For OpenAI nodes, create an HTTP Header Auth credential with Authorization: Bearer YOUR_API_KEY, then select it on the HTTP Request node.
 5. Protect each public Webhook with Header Auth or JWT. Do not expose unauthenticated production URLs.
@@ -25,7 +25,7 @@ POST /orders/paid. The flow checks payload structure and calls a PostgreSQL func
 
 ### Website Monitoring
 
-A Schedule Trigger runs every five minutes, selects enabled sites, performs HTTP probes, normalizes the result, and persists checks. Seed monitored_sites using docs/seed.sql. Incident open/close state transitions and alert deduplication are follow-up hardening before relying on it for critical uptime.
+A Schedule Trigger runs every five minutes, selects enabled sites, performs HTTP probes, normalizes the result, and persists checks. Seed monitored_sites using docs/seed.sql. The flow records request latency and availability checks; incident open/close transitions, alert deduplication and recovery notifications remain necessary before critical uptime use.
 
 ### Invoice Processing
 
@@ -37,7 +37,7 @@ POST /recruitment/candidates requires consent, bounds CV size, creates an eviden
 
 ### Crypto Portfolio Tracker
 
-POST /portfolio/trades writes a unique trade event, fetches Binance's public ticker, and stores a market snapshot. It does not access private exchange endpoints or place orders. This is not yet a complete accounting engine: weighted average cost, realized/unrealized P&L, fee/quote-asset normalization, and alert evaluation must be added and tested before presenting portfolio P&L as authoritative.
+POST /portfolio/trades writes a unique trade event, fetches Binance's public ticker, and stores a market snapshot. A duplicate trade ID does not create a second ledger row. It does not access private exchange endpoints or place orders. This is not yet a complete accounting engine: weighted average cost, realized/unrealized P&L, fee/quote-asset normalization, and alert evaluation must be added and tested before presenting portfolio P&L as authoritative.
 
 ## Reliability and security
 

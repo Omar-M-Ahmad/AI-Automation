@@ -40,6 +40,20 @@
       "id": "30000000-0000-4000-8000-000000000002"
     },
     {
+      "name": "Prepare probe timestamp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return items.map(item => ({json:{...item.json,requestedAt:new Date().toISOString()}}));"
+      },
+      "position": [
+        620,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000006"
+    },
+    {
       "name": "Probe website",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -72,7 +86,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const r=$json;const s=$('Load enabled sites').item.json;const status=Number(r.statusCode??0),latency=Number(r.elapsedTime??0),expected=Array.isArray(s.expected_status_codes)?s.expected_status_codes:[200];const up=expected.includes(status)&&!r.error;return [{json:{params:[s.id,status,latency,up,r.error?.message??null]}}];"
+        "jsCode": "const r=$json;const s=$('Prepare probe timestamp').item.json;const status=Number(r.statusCode??0);const latency=Math.max(0,Date.now()-Date.parse(s.requestedAt));const expected=Array.isArray(s.expected_status_codes)?s.expected_status_codes:[200];const up=expected.includes(status)&&!r.error;return [{json:{params:[s.id,status,latency,up,r.error?.message??null]}}];"
       },
       "position": [
         1040,
@@ -115,7 +129,7 @@
       "main": [
         [
           {
-            "node": "Probe website",
+            "node": "Prepare probe timestamp",
             "type": "main",
             "index": 0
           }
@@ -138,6 +152,17 @@
         [
           {
             "node": "Persist health check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare probe timestamp": {
+      "main": [
+        [
+          {
+            "node": "Probe website",
             "type": "main",
             "index": 0
           }

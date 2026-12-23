@@ -48,7 +48,8 @@
         750,
         300
       ],
-      "id": "30000000-0000-4000-8000-000000000003"
+      "id": "30000000-0000-4000-8000-000000000003",
+      "alwaysOutputData": true
     },
     {
       "name": "Fetch Binance public ticker",
@@ -56,7 +57,7 @@
       "typeVersion": 4.2,
       "parameters": {
         "method": "GET",
-        "url": "=https://api.binance.com/api/v3/ticker/price?symbol={{ $('Validate trade').item.json.symbol }}",
+        "url": "={{ 'https://api.binance.com/api/v3/ticker/price?symbol=' + $('Validate trade').item.json.symbol }}",
         "options": {
           "timeout": 15000
         }
