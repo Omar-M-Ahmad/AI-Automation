@@ -2,20 +2,18 @@
 
 ## Prerequisites
 
-- A running n8n instance.
-- Access to n8n Data Tables.
-- A Telegram bot (optional, for notifications).
+- A running n8n instance with Data Tables available.
+- A Telegram bot and destination chat ID (required for the included Telegram notification node).
 
-## 1. Import Workflow
+## 1. Import the Workflow
 
 1. Open your n8n instance.
-2. Import the `workflow.json` file.
+2. Import `workflow.json`.
 3. Save the imported workflow.
 
 ## 2. Configure the Data Table
 
-1. Create a Data Table named `leads`.
-2. Add the following columns:
+Create or select a Data Table named `leads` with these columns:
 
 | Column | Type |
 |---|---|
@@ -28,33 +26,29 @@
 | lead_category | String |
 | priority | String |
 
-3. Open the **Insert row** node.
-4. Select your `leads` Data Table.
-5. Verify the field mappings.
+Then open the **Insert row** node, select your own Data Table, and verify the field mappings.
 
 ## 3. Configure Telegram
 
 1. Open the **Send a text message** node.
-2. Connect your Telegram credentials.
-3. Enter your Telegram Chat ID.
+2. Connect your Telegram bot credentials.
+3. Replace the `YOUR_TELEGRAM_CHAT_ID` placeholder with your destination chat ID.
 4. Verify the notification message.
 
 ## 4. Test the Workflow
 
-Submit a test request for each service:
+Submit one test request for each service:
 
 - Web Development — expected priority: High.
 - AI Automation — expected priority: Normal.
 - Other — expected priority: Low.
 
-Verify that each lead is stored and the Telegram notification is sent.
+For each test, verify that the lead is inserted into the Data Table and the Telegram message is sent.
 
 ## 5. Activate
 
-After successful testing, activate the workflow and use its production form URL.
+After successful testing, activate the workflow and use the production form URL.
 
 ## Important Notes
 
-The exported workflow is a sanitized template.
-
-You must configure your own Data Table reference, Telegram credentials, and Chat ID after importing it.
+The published JSON is a sanitized template. The Data Table ID and Telegram Chat ID are placeholders. Select your own Data Table and configure your own Telegram credentials after importing the workflow.
