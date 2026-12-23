@@ -8,10 +8,10 @@ A site can become unavailable without its owner noticing quickly.
 
 ## What it does
 
-A scheduled uptime monitor that checks configured endpoints, measures latency, records results, and emits incident/recovery events.
+A provider-neutral intake adapter for normalized website check results. It evaluates status and latency data supplied by a monitor runner; scheduling and outbound HTTP probes are integration steps, not included in this starter export.
 
-- Schedule Trigger for recurring checks
-- HTTP checks with timeout and expected-status policy
+- Normalized check-result webhook contract
+- Availability and latency evaluation from submitted check results
 - Latency and availability result normalization
 - Incident open/recovery state model
 - Alert payload ready for Telegram/email
@@ -30,7 +30,7 @@ The webhook accepts JSON via POST. The Code node performs deterministic validati
 
 ## Integrations to configure
 
-Configure monitor targets, Schedule Trigger, HTTP Request checks, PostgreSQL persistence, and Telegram/email alerts. Add retry/backoff and alert deduplication before production use.
+Add a Schedule Trigger, HTTP Request nodes for each configured target, PostgreSQL persistence, and Telegram/email alerts. The current workflow only evaluates submitted check results. Add retry/backoff and alert deduplication before production use.
 
 ## Install and test
 
