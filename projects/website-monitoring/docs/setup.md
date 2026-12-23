@@ -1,45 +1,25 @@
-# Setup and Test
+# Setup and verification
 
 ## Import
+1. Import workflow.json into n8n.
+2. Apply docs/schema.sql to a dedicated PostgreSQL database.
+3. Bind the Postgres credential to every Postgres node.
+5. Configure Webhook authentication and allowlists. The exported workflows are inactive.
+6. Use the test webhook URL for tests; publish only after successful acceptance tests.
 
-Import `../workflow.json` (or this project's `workflow.json`) into n8n. The workflow is inactive by default. Activate only after testing with the test webhook URL.
+## Test payload
+Apply docs/seed.sql, then activate the workflow and inspect each five-minute scheduled run.
 
-## Webhook
+## Required negative tests
+- 200, 500, timeout, redirect and no enabled target.
+- PostgreSQL outage and long-running target.
+- Verify measured latency and site identity are correct.
 
-- Method: `POST`
-- Path: `/website-monitoring`
-- Content-Type: `application/json`
+## Production hardening
+- Add provider-specific webhook signature verification.
+- Set rate limits, payload-size limits, timeouts and bounded retries.
+- Configure the shared error workflow and a separate alert destination.
+- Verify execution output and SQL records; redact sensitive payloads from logs.
 
-### Sample payload
-
-```json
-{
-  "monitorId": "homepage",
-  "url": "https://example.com",
-  "statusCode": 200,
-  "latencyMs": 184,
-  "expectedStatus": [
-    200
-  ],
-  "thresholdMs": 3000
-}
-```
-
-## Expected behavior
-
-The workflow returns a JSON result containing validation status and the project's core business decision. Invalid required fields return an execution error; production APIs should translate validation failures into consistent 4xx responses using an explicit error branch.
-
-## Database
-
-Review and apply `schema.sql` to a dedicated PostgreSQL database. Add Postgres nodes with credentials selected from n8n Credentials. Use parameterized query values and transactions for multi-row state changes.
-
-## Production integration checklist
-
-Configure monitor targets, Schedule Trigger, HTTP Request checks, PostgreSQL persistence, and Telegram/email alerts. Add retry/backoff and alert deduplication before production use.
-
-- Verify provider signatures and replay protection.
-- Add idempotency constraints and deduplication.
-- Add retry/backoff, timeout, and rate-limit handling.
-- Add an Error Trigger workflow and operator alert.
-- Test success, malformed payload, duplicate event, provider timeout, and database failure paths.
-- Remove demo data and rotate any credentials exposed during development.
+## Limitations
+The workflow records check history and latency. Incident open/close state transitions, deduplicated Telegram/email alerts, recovery messages, TLS expiry checks and content assertions are not yet wired.

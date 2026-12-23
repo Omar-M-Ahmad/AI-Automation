@@ -1,36 +1,27 @@
-# Architecture
+# Website Monitoring & Incident Alerting — Architecture
 
-## Current executable core
-
-```mermaid
+## Data flow
+\`\`\`mermaid
 flowchart LR
-  A[External event / API client] --> B[Webhook Trigger]
-  B --> C[Validate and process]
-  C --> D[Respond to Webhook]
-```
+ A[Source event] --> B[n8n trigger]
+ B --> C[Validation and normalization]
+ C --> D[Business logic / provider API]
+ D --> E[(PostgreSQL)]
+ E --> F[Result / human review]
+ C --> X[Error workflow]
+ D --> X
+ E --> X
+\`\`\`
 
-The imported workflow deliberately implements a provider-neutral core. It validates the inbound contract and performs deterministic business logic without embedding account-specific credentials.
+## Implementation
+Schedule Trigger (5 minutes) → PostgreSQL enabled-site query → HTTP Request probe → latency/status normalization → PostgreSQL check history
 
-## Planned production topology
+## Trust boundaries
+- Treat webhook payloads, documents and model output as untrusted.
+- Validate required fields and sizes before calling providers.
+- Keep API credentials in n8n Credentials, not workflow JSON.
+- Use parameterized SQL and least-privilege database users.
+- Preserve human approval for financial, employment and customer-impacting decisions.
 
-```mermaid
-flowchart LR
-  A[Source integration] --> B[n8n Webhook / Schedule]
-  B --> C[Validation and idempotency]
-  C --> D[Business rules / AI adapter]
-  D --> E[(PostgreSQL)]
-  D --> F[Human review / Notifications]
-  C --> G[Error workflow + retry policy]
-```
-
-## Data and trust boundaries
-
-- Treat all webhook payloads and extracted document text as untrusted input.
-- Validate shape, size, and allowed values before processing.
-- Keep API credentials in n8n Credentials; never return them in webhook responses.
-- Persist only fields needed for the business purpose and define retention/deletion rules.
-- Use human approval for consequential decisions.
-
-## Integrations
-
-Configure monitor targets, Schedule Trigger, HTTP Request checks, PostgreSQL persistence, and Telegram/email alerts. Add retry/backoff and alert deduplication before production use.
+## Operational dependencies
+The workflow records check history and latency. Incident open/close state transitions, deduplicated Telegram/email alerts, recovery messages, TLS expiry checks and content assertions are not yet wired.

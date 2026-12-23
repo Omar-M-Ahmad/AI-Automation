@@ -1,49 +1,27 @@
-# AI Automation
+# AI Automation Portfolio
 
-A private collection of practical workflow automation projects built with **n8n**.
+Business-focused automation systems built with n8n, REST APIs, AI model integrations and PostgreSQL.
 
-Each project is maintained in its own directory and includes an importable workflow export, project documentation, setup instructions, and visual references.
+> These projects include importable workflow definitions, SQL schemas and operational documentation. Credentials and provider accounts are intentionally not committed. Each workflow must be configured and acceptance-tested in the target n8n instance before production.
 
-## Projects
+| Project | Workflow focus | Status of current implementation |
+|---|---|---|
+| [Lead Management](projects/lead-management-automation/README.md) | Capture, route and prioritize leads | Existing project |
+| [AI Customer Support](projects/ai-customer-support/README.md) | AI triage, confidence checks, conversation + handoff persistence | Integrated workflow template |
+| [E-commerce Orders](projects/ecommerce-order-automation/README.md) | Idempotent order intake and atomic stock reservation | Integrated workflow template; trusted payment source required |
+| [Website Monitoring](projects/website-monitoring/README.md) | Scheduled HTTP probes, latency and history persistence | Integrated scheduled monitor; incident notifications pending |
+| [Invoice Processing](projects/intelligent-invoice-processing/README.md) | OCR result validation, duplicate detection and finance review | Integrated post-OCR workflow; OCR intake adapter pending |
+| [AI Recruitment](projects/ai-recruitment-automation/README.md) | Consent-gated CV evidence summary and human review | Integrated workflow template |
+| [Crypto Portfolio](projects/crypto-portfolio-tracker/README.md) | Read-only trade ledger and public market snapshots | Integrated tracker core; P&L accounting and alerts pending |
 
-### Lead Management Automation
+## Shared operations
+- [Production implementation guide](docs/production-implementation.md)
+- [Credential and secret management](docs/credentials-and-secrets.md)
+- [Shared Error Trigger workflow](shared/error-handler.workflow.json)
+- [Shared error log schema](shared/error-handler.schema.sql)
 
-Collects customer service requests, classifies them by service type, assigns priority, stores leads in an n8n Data Table, and sends Telegram notifications.
-
-[Open project documentation](projects/lead-management-automation/README.md)
-
-![Lead Management Automation overview](projects/lead-management-automation/screenshots/project-overview.svg)
-
-## Repository Structure
-
-```text
-AI-Automation/
-├── README.md
-├── docs/
-│   ├── conventions.md
-│   └── security.md
-└── projects/
-    └── lead-management-automation/
-        ├── workflow.json
-        ├── README.md
-        ├── docs/
-        │   ├── architecture.md
-        │   └── setup.md
-        └── screenshots/
-            └── project-overview.svg
-```
-
-## Adding New Projects
-
-Create a separate directory under `projects/` for every automation. Include:
-
-- `workflow.json`: sanitized n8n workflow export.
-- `README.md`: project purpose, features, and requirements.
-- `docs/`: architecture and setup documentation.
-- `screenshots/`: illustrative images and genuine platform screenshots, clearly distinguished.
+## Repository conventions
+Each project has workflow.json, README.md, docs/architecture.md, docs/setup.md and docs/schema.sql. Some projects also include seed SQL and test payloads.
 
 ## Security
-
-Never commit credentials, API tokens, customer records, private webhook URLs, or environment-specific secrets. See [Security Guidelines](docs/security.md).
-
-The repository is private. Local n8n Docker configuration and the original private workflow export are intentionally excluded.
+Never commit credentials, tokens, private webhook URLs, personal customer data, CVs or invoice documents. Use n8n Credentials, least-privilege database roles, webhook authentication and documented data retention.

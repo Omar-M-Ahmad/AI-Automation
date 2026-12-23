@@ -1,58 +1,30 @@
 # Website Monitoring & Incident Alerting
 
-> Starter implementation: the included n8n workflow provides a working webhook intake, validation, and core decision logic. External providers and persistence are documented integration steps, not falsely represented as pre-connected services.
+## Business problem
+Owners need to detect site downtime and slow responses before customers report them.
 
-## Problem
-
-A site can become unavailable without its owner noticing quickly.
-
-## What it does
-
-A scheduled uptime monitor that checks configured endpoints, measures latency, records results, and emits incident/recovery events.
-
-- Schedule Trigger for recurring checks
-- HTTP checks with timeout and expected-status policy
-- Latency and availability result normalization
-- Incident open/recovery state model
-- Alert payload ready for Telegram/email
-
-## Workflow
-
-`Receive event → Validate and process → Return result`
-
-The webhook accepts JSON via POST. The Code node performs deterministic validation and business rules and responds with structured JSON. This makes the core behavior testable before credentials or third-party accounts are configured.
-
-## Requirements
-
-- n8n 1.x with Webhook, Code, and Respond to Webhook nodes.
-- PostgreSQL (recommended) for durable state; see `docs/schema.sql`.
-- Provider accounts and credentials listed in the integration guide below.
-
-## Integrations to configure
-
-Configure monitor targets, Schedule Trigger, HTTP Request checks, PostgreSQL persistence, and Telegram/email alerts. Add retry/backoff and alert deduplication before production use.
-
-## Install and test
-
-1. Import `workflow.json` into n8n.
-2. Save the workflow and copy the generated production webhook URL.
-3. Activate the workflow; use the test URL while building.
-4. Send a JSON POST matching the documented contract in `docs/setup.md`.
-5. Verify the response and execution data. Configure database/API nodes only after adding credentials in n8n.
+## Implemented workflow
+\`\`\`text
+Schedule Trigger (5 minutes) → PostgreSQL enabled-site query → HTTP Request probe → latency/status normalization → PostgreSQL check history
+\`\`\`
 
 ## Data model
+PostgreSQL objects: monitored_sites, monitor_checks, monitor_incidents. See [schema.sql](docs/schema.sql).
 
-See [PostgreSQL schema](docs/schema.sql). Apply it to a dedicated database and use parameterized queries; never concatenate untrusted input into SQL.
+## Quick start
+1. Apply docs/schema.sql to a dedicated PostgreSQL database.
+2. Import workflow.json into n8n.
+3. Select your PostgreSQL credential on each Postgres node.
+5. Configure Webhook Header Auth/JWT before exposing the production URL.
+6. Follow [setup and test](docs/setup.md), run the negative tests, then publish.
 
-## Reliability and security
+## Example request
+This workflow is schedule-triggered. Add enabled targets to monitored_sites; see docs/seed.sql.
 
-- Add idempotency/unique constraints before connecting live event sources.
-- Configure retries with bounded backoff for transient provider failures.
-- Route exhausted failures to an error workflow and alert an operator.
-- Keep secrets in n8n Credentials or environment variables, never in exported JSON.
-- Validate webhook signatures where the source provider supports them; use HTTPS and restrict webhook exposure.
-- Apply least-privilege database and API permissions.
+## Limitations and safety
+The workflow records check history and latency. Incident open/close state transitions, deduplicated Telegram/email alerts, recovery messages, TLS expiry checks and content assertions are not yet wired.
 
-## Limitations
+Use only authorized target URLs. Add alert deduplication and a separate error channel before treating it as critical monitoring.
 
-This repository export is a functional core workflow, not a fully provisioned production deployment. Provider credentials, database nodes, AI prompts/models, alert channels, and provider-specific webhook verification must be configured and tested in your environment.
+## Operations
+Use the shared Error Trigger workflow, configure bounded retries, monitor execution failures, and never commit credentials or customer data.

@@ -1,45 +1,37 @@
-# Setup and Test
+# Setup and verification
 
 ## Import
+1. Import workflow.json into n8n.
+2. Apply docs/schema.sql to a dedicated PostgreSQL database.
+3. Bind the Postgres credential to every Postgres node.
+5. Configure Webhook authentication and allowlists. The exported workflows are inactive.
+6. Use the test webhook URL for tests; publish only after successful acceptance tests.
 
-Import `../workflow.json` (or this project's `workflow.json`) into n8n. The workflow is inactive by default. Activate only after testing with the test webhook URL.
-
-## Webhook
-
-- Method: `POST`
-- Path: `/intelligent-invoice-processing`
-- Content-Type: `application/json`
-
-### Sample payload
-
+## Test payload
 ```json
 {
   "vendor": "Northwind Supplies",
-  "invoiceNumber": "INV-2026-104",
+  "invoiceNumber": "INV-1001",
   "invoiceDate": "2026-12-01",
   "currency": "USD",
   "subtotal": 120,
   "tax": 12,
   "total": 132,
-  "approvalThreshold": 5000
+  "approvalThreshold": 5000,
+  "sourceDocumentRef": "storage://invoices/demo.pdf"
 }
 ```
 
-## Expected behavior
+## Required negative tests
+- Missing required field, invalid date, negative amount.
+- Duplicate vendor/invoice number.
+- Subtotal + tax mismatch and approval threshold.
 
-The workflow returns a JSON result containing validation status and the project's core business decision. Invalid required fields return an execution error; production APIs should translate validation failures into consistent 4xx responses using an explicit error branch.
+## Production hardening
+- Add provider-specific webhook signature verification.
+- Set rate limits, payload-size limits, timeouts and bounded retries.
+- Configure the shared error workflow and a separate alert destination.
+- Verify execution output and SQL records; redact sensitive payloads from logs.
 
-## Database
-
-Review and apply `schema.sql` to a dedicated PostgreSQL database. Add Postgres nodes with credentials selected from n8n Credentials. Use parameterized query values and transactions for multi-row state changes.
-
-## Production integration checklist
-
-Connect email/Drive intake, a PDF storage node, an OCR/document AI provider, PostgreSQL, and a finance approval channel. OCR output is the webhook contract for this starter workflow.
-
-- Verify provider signatures and replay protection.
-- Add idempotency constraints and deduplication.
-- Add retry/backoff, timeout, and rate-limit handling.
-- Add an Error Trigger workflow and operator alert.
-- Test success, malformed payload, duplicate event, provider timeout, and database failure paths.
-- Remove demo data and rotate any credentials exposed during development.
+## Limitations
+This workflow begins after OCR and extraction. Email/Drive intake, PDF download, OCR provider calls, confidence scoring and document storage must be connected upstream. No invoice is approved or paid automatically.

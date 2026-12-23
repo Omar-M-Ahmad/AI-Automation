@@ -1,40 +1,32 @@
-# Setup and Test
+# Setup and verification
 
 ## Import
+1. Import workflow.json into n8n.
+2. Apply docs/schema.sql to a dedicated PostgreSQL database.
+3. Bind the Postgres credential to every Postgres node.
+4. Bind an HTTP Header Auth credential to the OpenAI HTTP Request node. Use the provider's Authorization Bearer header.
+5. Configure Webhook authentication and allowlists. The exported workflows are inactive.
+6. Use the test webhook URL for tests; publish only after successful acceptance tests.
 
-Import `../workflow.json` (or this project's `workflow.json`) into n8n. The workflow is inactive by default. Activate only after testing with the test webhook URL.
-
-## Webhook
-
-- Method: `POST`
-- Path: `/ai-customer-support`
-- Content-Type: `application/json`
-
-### Sample payload
-
+## Test payload
 ```json
 {
-  "conversationId": "demo-001",
+  "conversationId": "demo-101",
   "customerId": "customer-42",
-  "message": "I cannot access my account; please help."
+  "message": "Our account was hacked and we cannot log in. Please help urgently."
 }
 ```
 
-## Expected behavior
+## Required negative tests
+- Empty/oversized message.
+- OpenAI timeout or malformed JSON.
+- Complaint and low-confidence classification must set requiresHuman.
 
-The workflow returns a JSON result containing validation status and the project's core business decision. Invalid required fields return an execution error; production APIs should translate validation failures into consistent 4xx responses using an explicit error branch.
+## Production hardening
+- Add provider-specific webhook signature verification.
+- Set rate limits, payload-size limits, timeouts and bounded retries.
+- Configure the shared error workflow and a separate alert destination.
+- Verify execution output and SQL records; redact sensitive payloads from logs.
 
-## Database
-
-Review and apply `schema.sql` to a dedicated PostgreSQL database. Add Postgres nodes with credentials selected from n8n Credentials. Use parameterized query values and transactions for multi-row state changes.
-
-## Production integration checklist
-
-Connect a chat/web form webhook, an approved knowledge base retrieval API, an LLM provider with JSON-schema output, PostgreSQL, and a human-agent channel (Telegram/Slack/email).
-
-- Verify provider signatures and replay protection.
-- Add idempotency constraints and deduplication.
-- Add retry/backoff, timeout, and rate-limit handling.
-- Add an Error Trigger workflow and operator alert.
-- Test success, malformed payload, duplicate event, provider timeout, and database failure paths.
-- Remove demo data and rotate any credentials exposed during development.
+## Limitations
+The current workflow classifies and stores a draft and escalation record. It does not send the draft to the customer, retrieve company knowledge, or notify a live agent. Add approved RAG/FAQ retrieval and a human-agent channel before customer-facing production use.
