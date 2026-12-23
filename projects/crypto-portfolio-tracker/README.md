@@ -8,10 +8,10 @@ Spot traders often track average entry, current value, and price alerts across s
 
 ## Solution
 
-A read-only spot portfolio tracker that normalizes manually entered trades, fetches market prices, calculates holdings and P&L, and evaluates alert rules.
+A read-only trade-intake core for a spot portfolio tracker. It validates and normalizes manually entered BUY/SELL events; market-price retrieval, holdings/P&L calculation, and alert evaluation are documented follow-on integrations, not yet implemented in this workflow export.
 
 - Manual trade-event intake; no trading permissions
-- Trade validation and weighted position calculations
+- Trade validation and normalized trade-event output
 - Market-price API adapter contract
 - Configurable threshold alerts
 - Portfolio snapshots and audit trail
@@ -30,7 +30,7 @@ The imported workflow is executable as a provider-neutral core. It accepts JSON 
 
 ## Integrations
 
-Use public market-data endpoints (e.g. exchange ticker API), PostgreSQL, and Telegram alerts. Keep exchange API keys read-only if later importing account data. This project must never place orders or request withdrawal permissions.
+Add public market-data HTTP requests (e.g. exchange ticker API), PostgreSQL queries for weighted holdings and realized/unrealized P&L, and Telegram threshold alerts. Keep exchange API keys read-only if later importing account data. This project must never place orders or request withdrawal permissions.
 
 ## Quick start
 
