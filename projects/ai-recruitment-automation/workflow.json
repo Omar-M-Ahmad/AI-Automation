@@ -87,7 +87,7 @@
       "typeVersion": 2.6,
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO candidates(external_candidate_id,role_id,candidate_name,cv_text,matched_skills,missing_skills,skill_match_percent,status,consent_recorded,ai_summary) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,'human_review_required',TRUE,$8::jsonb) ON CONFLICT(external_candidate_id) DO UPDATE SET ai_summary=EXCLUDED.ai_summary,status='human_review_required' RETURNING id,external_candidate_id,role_id,status,skill_match_percent;",
+        "query": "WITH inserted AS (\n INSERT INTO candidates(external_candidate_id,role_id,candidate_name,cv_text,matched_skills,missing_skills,skill_match_percent,status,consent_recorded,ai_summary)\n VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,'human_review_required',TRUE,$8::jsonb)\n ON CONFLICT(external_candidate_id) DO NOTHING\n RETURNING id,external_candidate_id,role_id,status,skill_match_percent\n)\nSELECT id,external_candidate_id,role_id,status,skill_match_percent,FALSE AS duplicate FROM inserted\nUNION ALL\nSELECT id,external_candidate_id,role_id,status,skill_match_percent,TRUE AS duplicate\nFROM candidates WHERE external_candidate_id=$1 AND NOT EXISTS (SELECT 1 FROM inserted)\nLIMIT 1;",
         "options": {
           "queryReplacement": "={{ $json.params }}",
           "queryBatching": "single"
@@ -105,7 +105,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{json:{ok:true,candidateId:$json.external_candidate_id,roleId:$json.role_id,status:'human_review_required',skillMatchPercent:$json.skill_match_percent,automatedRejection:false}}];"
+        "jsCode": "return [{json:{ok:true,candidateId:$json.external_candidate_id,roleId:$json.role_id,status:$json.status,duplicate:Boolean($json.duplicate),skillMatchPercent:$json.skill_match_percent,automatedRejection:false}}];"
       },
       "position": [
         1580,
