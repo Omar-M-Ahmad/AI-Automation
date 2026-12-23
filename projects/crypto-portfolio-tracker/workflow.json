@@ -1,0 +1,86 @@
+{
+  "name": "Crypto Portfolio Tracker & Alert System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crypto-portfolio-tracker",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Receive event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;\nconst side=String(p.side??\"\").toUpperCase();\nconst qty=Number(p.quantity), price=Number(p.price);\nif(![\"BUY\",\"SELL\"].includes(side)||!p.symbol||!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<=0) throw new Error(\"Valid symbol, BUY/SELL side, positive quantity and price are required\");\nreturn [{json:{ok:true,tradeId:String(p.tradeId??$execution.id),symbol:String(p.symbol).toUpperCase(),side,quantity:qty,price,fee:Number(p.fee??0),executedAt:p.executedAt??new Date().toISOString(),source:\"manual_import\",executionMode:\"read_only_tracker\"}}];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate and process",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive event": {
+      "main": [
+        [
+          {
+            "node": "Validate and process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and process": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

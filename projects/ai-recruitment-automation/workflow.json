@@ -1,0 +1,86 @@
+{
+  "name": "AI Recruitment Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-recruitment-automation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Receive event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;\nif(!p.candidateId || !p.cvText) throw new Error(\"candidateId and cvText are required\");\nconst text=String(p.cvText).toLowerCase();\nconst required=(Array.isArray(p.requiredSkills)?p.requiredSkills:[]).map(x=>String(x).toLowerCase());\nconst matched=required.filter(skill=>skill && text.includes(skill));\nconst missing=required.filter(skill=>skill && !text.includes(skill));\nconst score=required.length?Math.round(matched.length/required.length*100):null;\nreturn [{json:{ok:true,candidateId:String(p.candidateId),roleId:String(p.roleId??\"unspecified\"),candidateName:p.candidateName??null,matchedSkills:matched,missingSkills:missing,skillMatchPercent:score,screeningStatus:\"human_review_required\",aiSummaryInput:String(p.cvText).slice(0,12000),decisionPolicy:\"Do not auto-reject candidates; validate claims and assess fairly with a human reviewer.\"}}];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate and process",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive event": {
+      "main": [
+        [
+          {
+            "node": "Validate and process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and process": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
