@@ -45,7 +45,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return items.map(item => ({json:{...item.json,requestedAt:new Date().toISOString()}}));"
+        "jsCode": "return $input.all().map(item => ({json:{...item.json,requestedAt:new Date().toISOString()}}));"
       },
       "position": [
         620,
@@ -61,7 +61,7 @@
         "method": "GET",
         "url": "={{ $json.url }}",
         "options": {
-          "timeout": 10000,
+          "timeout": "={{ $json.timeout_ms }}",
           "response": {
             "response": {
               "fullResponse": true,
@@ -86,7 +86,7 @@
       "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const r=$json;const s=$('Prepare probe timestamp').item.json;const status=Number(r.statusCode??0);const latency=Math.max(0,Date.now()-Date.parse(s.requestedAt));const expected=Array.isArray(s.expected_status_codes)?s.expected_status_codes:[200];const up=expected.includes(status)&&!r.error;return [{json:{params:[s.id,status,latency,up,r.error?.message??null]}}];"
+        "jsCode": "const probes=$input.all();const sources=$('Prepare probe timestamp').all();return probes.map((item,index)=>{const r=item.json;const s=sources[index]?.json;if(!s)throw new Error('Missing source site for probe result');const status=Number(r.statusCode??0);const latency=Math.max(0,Date.now()-Date.parse(s.requestedAt));const expected=Array.isArray(s.expected_status_codes)?s.expected_status_codes:[200];const up=expected.includes(status)&&!r.error;return {json:{params:[s.id,status,latency,up,r.error?.message??r.message??null]}};});"
       },
       "position": [
         1040,
