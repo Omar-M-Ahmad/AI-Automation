@@ -1,0 +1,86 @@
+{
+  "name": "Intelligent Invoice Processing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intelligent-invoice-processing",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Receive event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $json.body ?? $json;\nconst required = [\"vendor\",\"invoiceNumber\",\"invoiceDate\",\"currency\",\"total\"];\nconst missing = required.filter(k => p[k] === undefined || p[k] === null || String(p[k]).trim() === \"\");\nif (missing.length) return [{json:{ok:false,status:\"needs_review\",reason:\"missing_fields\",missing}}];\nconst total = Number(p.total);\nif (!Number.isFinite(total) || total < 0) throw new Error(\"total must be a non-negative number\");\nconst currency = String(p.currency).toUpperCase();\nconst normalized = {vendor:String(p.vendor).trim(),invoiceNumber:String(p.invoiceNumber).trim(),invoiceDate:String(p.invoiceDate),currency,total,subtotal:p.subtotal==null?null:Number(p.subtotal),tax:p.tax==null?null:Number(p.tax),duplicateKey:[String(p.vendor).toLowerCase().trim(),String(p.invoiceNumber).toLowerCase().trim()].join(\":\"),status:\"pending_review\",flags:[]};\nif (total > Number(p.approvalThreshold ?? 5000)) normalized.flags.push(\"approval_required\");\nif (normalized.subtotal!==null && normalized.tax!==null && Math.abs(normalized.subtotal+normalized.tax-total)>0.02) normalized.flags.push(\"totals_mismatch\");\nreturn [{json:{ok:true,...normalized,status:normalized.flags.length?\"needs_review\":\"ready_for_database\"}}];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate and process",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive event": {
+      "main": [
+        [
+          {
+            "node": "Validate and process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and process": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
