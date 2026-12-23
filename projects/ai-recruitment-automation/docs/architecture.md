@@ -1,27 +1,21 @@
 # AI Recruitment Automation — Architecture
 
 ## Data flow
-\`\`\`mermaid
-flowchart LR
- A[Source event] --> B[n8n trigger]
- B --> C[Validation and normalization]
- C --> D[Business logic / provider API]
- D --> E[(PostgreSQL)]
- E --> F[Result / human review]
- C --> X[Error workflow]
- D --> X
- E --> X
-\`\`\`
+Consent-gated candidate webhook → CV size and skill checks → OpenAI evidence summary → JSON validation → PostgreSQL human-review record
 
-## Implementation
-Consent-gated candidate webhook → CV bounds + skill evidence checks → OpenAI evidence summary → JSON validation → PostgreSQL human-review record
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
 ## Trust boundaries
-- Treat webhook payloads, documents and model output as untrusted.
-- Validate required fields and sizes before calling providers.
-- Keep API credentials in n8n Credentials, not workflow JSON.
-- Use parameterized SQL and least-privilege database users.
-- Preserve human approval for financial, employment and customer-impacting decisions.
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-## Operational dependencies
-The workflow produces an evidence summary and skill keyword match, not a hiring decision. Connect an ATS/recruiter review queue and define candidate deletion/retention policies.
+## Operational limitations
+The flow produces an evidence summary and keyword match, not a hiring decision. Connect an ATS/recruiter queue and define deletion/retention policies.

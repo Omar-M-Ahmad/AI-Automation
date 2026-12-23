@@ -1,27 +1,21 @@
 # Website Monitoring & Incident Alerting — Architecture
 
 ## Data flow
-\`\`\`mermaid
-flowchart LR
- A[Source event] --> B[n8n trigger]
- B --> C[Validation and normalization]
- C --> D[Business logic / provider API]
- D --> E[(PostgreSQL)]
- E --> F[Result / human review]
- C --> X[Error workflow]
- D --> X
- E --> X
-\`\`\`
+Schedule Trigger every five minutes → PostgreSQL enabled-site query → HTTP Request probe → latency/status normalization → PostgreSQL check history
 
-## Implementation
-Schedule Trigger (5 minutes) → PostgreSQL enabled-site query → HTTP Request probe → latency/status normalization → PostgreSQL check history
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
 ## Trust boundaries
-- Treat webhook payloads, documents and model output as untrusted.
-- Validate required fields and sizes before calling providers.
-- Keep API credentials in n8n Credentials, not workflow JSON.
-- Use parameterized SQL and least-privilege database users.
-- Preserve human approval for financial, employment and customer-impacting decisions.
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-## Operational dependencies
-The workflow records check history and latency. Incident open/close state transitions, deduplicated Telegram/email alerts, recovery messages, TLS expiry checks and content assertions are not yet wired.
+## Operational limitations
+The workflow records availability and latency history. Incident open/close transitions, deduplicated alerts, recovery messages, TLS expiry checks and content assertions are not wired yet.

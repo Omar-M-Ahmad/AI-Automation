@@ -1,27 +1,21 @@
 # AI Customer Support System — Architecture
 
 ## Data flow
-\`\`\`mermaid
-flowchart LR
- A[Source event] --> B[n8n trigger]
- B --> C[Validation and normalization]
- C --> D[Business logic / provider API]
- D --> E[(PostgreSQL)]
- E --> F[Result / human review]
- C --> X[Error workflow]
- D --> X
- E --> X
-\`\`\`
+Webhook intake → validation → OpenAI structured triage → output validation → PostgreSQL conversation and human-handoff persistence → response
 
-## Implementation
-Webhook → Validate request → OpenAI classification → Validate model JSON → PostgreSQL conversation + human-handoff persistence → API response
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
 ## Trust boundaries
-- Treat webhook payloads, documents and model output as untrusted.
-- Validate required fields and sizes before calling providers.
-- Keep API credentials in n8n Credentials, not workflow JSON.
-- Use parameterized SQL and least-privilege database users.
-- Preserve human approval for financial, employment and customer-impacting decisions.
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-## Operational dependencies
-The current workflow classifies and stores a draft and escalation record. It does not send the draft to the customer, retrieve company knowledge, or notify a live agent. Add approved RAG/FAQ retrieval and a human-agent channel before customer-facing production use.
+## Operational limitations
+The current flow classifies and stores a reply draft and escalation record. It does not retrieve company knowledge, send a customer response, or notify a live agent. Connect approved FAQ/RAG retrieval and a human-agent channel before customer-facing use.

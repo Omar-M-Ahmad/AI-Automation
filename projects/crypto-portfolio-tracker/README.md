@@ -3,23 +3,20 @@
 ## Business problem
 Spot traders need an auditable trade ledger and current market snapshots without granting automation permission to trade.
 
-## Implemented workflow
-\`\`\`text
-Manual trade webhook → Validate trade → Idempotent PostgreSQL ledger insert → Binance public ticker → Persist price snapshot → API response
-\`\`\`
+## Implemented n8n workflow
+Manual trade webhook → validation → idempotent PostgreSQL ledger insert → Binance public ticker → persisted market snapshot → response
 
 ## Data model
-PostgreSQL objects: spot_trades, portfolio_price_snapshots, price_alerts. See [schema.sql](docs/schema.sql).
+PostgreSQL objects: spot_trades, portfolio_price_snapshots, price_alerts. Apply docs/schema.sql before importing/running.
 
 ## Quick start
-1. Apply docs/schema.sql to a dedicated PostgreSQL database.
+1. Apply the SQL schema to a dedicated PostgreSQL database.
 2. Import workflow.json into n8n.
-3. Select your PostgreSQL credential on each Postgres node.
-5. Configure Webhook Header Auth/JWT before exposing the production URL.
-6. Follow [setup and test](docs/setup.md), run the negative tests, then publish.
+3. Bind the Postgres credential to every Postgres node.
+5. Configure Webhook Header Auth or JWT before exposing the production URL.
+6. Follow docs/setup.md, run positive and negative tests, then publish.
 
-## Example request
-```json
+## Example input
 {
   "tradeId": "trade-001",
   "symbol": "BTCUSDT",
@@ -28,12 +25,12 @@ PostgreSQL objects: spot_trades, portfolio_price_snapshots, price_alerts. See [s
   "price": 95000,
   "fee": 0.1
 }
-```
 
-## Limitations and safety
-The current workflow stores manual trade events and ticker snapshots. Weighted average cost, realized/unrealized P&L, quote-asset/fee normalization and alert evaluation are not yet implemented. No private exchange API or order endpoint is used.
+## Limitations
+The current flow stores manual trade events and ticker snapshots. Weighted average cost, realized/unrealized P&L, fee/quote-asset normalization and alert evaluation are not implemented. No private exchange API or order endpoint is used.
 
-Read-only public market data only. Never add trade or withdrawal permissions to this portfolio tracker.
+## Safety
+Read-only public market data only. Never add trade or withdrawal permissions.
 
 ## Operations
-Use the shared Error Trigger workflow, configure bounded retries, monitor execution failures, and never commit credentials or customer data.
+Use the shared Error Trigger workflow, bounded retries, parameterized SQL, least-privilege credentials and execution monitoring. Never commit secrets or personal records.

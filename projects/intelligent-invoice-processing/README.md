@@ -3,23 +3,20 @@
 ## Business problem
 Finance teams spend time entering invoice fields and identifying duplicates or mismatched totals.
 
-## Implemented workflow
-\`\`\`text
-OCR-result webhook → Required-field and amount validation → Duplicate-safe PostgreSQL upsert → Finance review response
-\`\`\`
+## Implemented n8n workflow
+OCR-result webhook → required-field and amount validation → duplicate-safe PostgreSQL upsert → finance-review response
 
 ## Data model
-PostgreSQL objects: invoices. See [schema.sql](docs/schema.sql).
+PostgreSQL objects: invoices. Apply docs/schema.sql before importing/running.
 
 ## Quick start
-1. Apply docs/schema.sql to a dedicated PostgreSQL database.
+1. Apply the SQL schema to a dedicated PostgreSQL database.
 2. Import workflow.json into n8n.
-3. Select your PostgreSQL credential on each Postgres node.
-5. Configure Webhook Header Auth/JWT before exposing the production URL.
-6. Follow [setup and test](docs/setup.md), run the negative tests, then publish.
+3. Bind the Postgres credential to every Postgres node.
+5. Configure Webhook Header Auth or JWT before exposing the production URL.
+6. Follow docs/setup.md, run positive and negative tests, then publish.
 
-## Example request
-```json
+## Example input
 {
   "vendor": "Northwind Supplies",
   "invoiceNumber": "INV-1001",
@@ -31,12 +28,12 @@ PostgreSQL objects: invoices. See [schema.sql](docs/schema.sql).
   "approvalThreshold": 5000,
   "sourceDocumentRef": "storage://invoices/demo.pdf"
 }
-```
 
-## Limitations and safety
-This workflow begins after OCR and extraction. Email/Drive intake, PDF download, OCR provider calls, confidence scoring and document storage must be connected upstream. No invoice is approved or paid automatically.
+## Limitations
+This flow begins after OCR extraction. Email/Drive intake, PDF download, OCR provider calls, confidence scoring and document storage must be connected upstream. No invoice is approved or paid automatically.
 
-All records remain subject to finance review. Keep source documents in access-controlled storage and apply retention rules.
+## Safety
+All invoices remain subject to finance review. Store source documents in access-controlled storage and apply retention rules.
 
 ## Operations
-Use the shared Error Trigger workflow, configure bounded retries, monitor execution failures, and never commit credentials or customer data.
+Use the shared Error Trigger workflow, bounded retries, parameterized SQL, least-privilege credentials and execution monitoring. Never commit secrets or personal records.

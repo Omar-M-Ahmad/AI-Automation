@@ -2,26 +2,23 @@
 
 Business-focused automation systems built with n8n, REST APIs, AI model integrations and PostgreSQL.
 
-> These projects include importable workflow definitions, SQL schemas and operational documentation. Credentials and provider accounts are intentionally not committed. Each workflow must be configured and acceptance-tested in the target n8n instance before production.
+These repositories include importable workflow definitions, database schemas and operational documentation. Credentials are intentionally excluded. Each workflow must be configured and acceptance-tested in the target n8n instance before production.
 
-| Project | Workflow focus | Status of current implementation |
+| Project | Implemented workflow | Remaining production adapters |
 |---|---|---|
-| [Lead Management](projects/lead-management-automation/README.md) | Capture, route and prioritize leads | Existing project |
-| [AI Customer Support](projects/ai-customer-support/README.md) | AI triage, confidence checks, conversation + handoff persistence | Integrated workflow template |
-| [E-commerce Orders](projects/ecommerce-order-automation/README.md) | Idempotent order intake and atomic stock reservation | Integrated workflow template; trusted payment source required |
-| [Website Monitoring](projects/website-monitoring/README.md) | Scheduled HTTP probes, latency and history persistence | Integrated scheduled monitor; incident notifications pending |
-| [Invoice Processing](projects/intelligent-invoice-processing/README.md) | OCR result validation, duplicate detection and finance review | Integrated post-OCR workflow; OCR intake adapter pending |
-| [AI Recruitment](projects/ai-recruitment-automation/README.md) | Consent-gated CV evidence summary and human review | Integrated workflow template |
-| [Crypto Portfolio](projects/crypto-portfolio-tracker/README.md) | Read-only trade ledger and public market snapshots | Integrated tracker core; P&L accounting and alerts pending |
+| Lead Management | Lead capture, routing, Data Table and Telegram | Existing project; validate deployment credentials |
+| AI Customer Support | AI triage, confidence checks, conversation and handoff persistence | Knowledge retrieval and live agent notification |
+| E-commerce Orders | Idempotent intake and atomic stock reservation | Trusted payment verification, shipping and customer notifications |
+| Website Monitoring | Scheduled HTTP probes, latency and check history | Incident state transitions and deduplicated alerts |
+| Invoice Processing | OCR-result validation, duplicate detection and finance review | Email/Drive intake and OCR provider |
+| AI Recruitment | Consent-gated evidence summary and human-review persistence | ATS/recruiter review queue |
+| Crypto Portfolio | Read-only trade ledger and public market snapshots | P&L accounting and threshold alerts |
 
 ## Shared operations
-- [Production implementation guide](docs/production-implementation.md)
-- [Credential and secret management](docs/credentials-and-secrets.md)
-- [Shared Error Trigger workflow](shared/error-handler.workflow.json)
-- [Shared error log schema](shared/error-handler.schema.sql)
-
-## Repository conventions
-Each project has workflow.json, README.md, docs/architecture.md, docs/setup.md and docs/schema.sql. Some projects also include seed SQL and test payloads.
+- docs/production-implementation.md
+- docs/credentials-and-secrets.md
+- shared/error-handler.workflow.json
+- shared/error-handler.schema.sql
 
 ## Security
-Never commit credentials, tokens, private webhook URLs, personal customer data, CVs or invoice documents. Use n8n Credentials, least-privilege database roles, webhook authentication and documented data retention.
+Never commit credentials, private webhook URLs, customer records, CVs or invoice documents. Use n8n Credentials, least-privilege database roles, webhook authentication and documented retention policies.
