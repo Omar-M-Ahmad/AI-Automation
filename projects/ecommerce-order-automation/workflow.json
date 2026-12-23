@@ -1,0 +1,86 @@
+{
+  "name": "E-commerce Order Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ecommerce-order-automation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Receive event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $json.body ?? $json;\nif (!p.orderId || !Array.isArray(p.items) || p.items.length===0) throw new Error(\"orderId and non-empty items are required\");\nconst items=p.items.map((x)=>({sku:String(x.sku??\"\").trim(),quantity:Number(x.quantity)}));\nif(items.some(x=>!x.sku || !Number.isInteger(x.quantity) || x.quantity<1)) throw new Error(\"Each item needs a SKU and positive integer quantity\");\nconst total=Number(p.total);\nif(!Number.isFinite(total)||total<0) throw new Error(\"total must be a non-negative number\");\nreturn [{json:{ok:true,orderId:String(p.orderId),idempotencyKey:String(p.idempotencyKey??p.orderId),customer:p.customer??{},items,total,currency:String(p.currency??\"USD\").toUpperCase(),paymentStatus:String(p.paymentStatus??\"pending\"),fulfillmentDecision:p.paymentStatus===\"paid\"?\"reserve_inventory\":\"await_payment\",status:p.paymentStatus===\"paid\"?\"ready_to_reserve\":\"payment_pending\",receivedAt:new Date().toISOString()}}];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate and process",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive event": {
+      "main": [
+        [
+          {
+            "node": "Validate and process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and process": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
