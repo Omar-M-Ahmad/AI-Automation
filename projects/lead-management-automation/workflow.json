@@ -484,12 +484,6 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "fe383985-c4b5-4c55-8d53-55a32c14accb",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "1aadd7bda0da0a4951d8a0dfcfd8e4812949180bf1190f78334cb3c87167e794"
-  },
   "nodeGroups": [],
-  "id": "oBQHAEnlKvnY7nID",
   "tags": []
 }
