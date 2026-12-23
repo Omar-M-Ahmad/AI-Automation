@@ -9,12 +9,12 @@ A collection of practical business automation systems built with n8n, APIs, AI i
 | Project | Business problem | Core capabilities |
 |---|---|---|
 | [Lead Management](projects/lead-management-automation/README.md) | Capture and prioritize incoming leads | n8n Form, routing, Data Table, Telegram |
-| [AI Customer Support](projects/ai-customer-support/README.md) | Triage customer messages and escalate urgent cases | Webhook, classification rules, human handoff contract |
-| [E-commerce Order Automation](projects/ecommerce-order-automation/README.md) | Normalize orders and prepare fulfillment decisions | Webhook, validation, idempotency contract, inventory schema |
-| [Website Monitoring](projects/website-monitoring/README.md) | Detect availability and performance incidents | Webhook check adapter, incident model, alert contract |
-| [Intelligent Invoice Processing](projects/intelligent-invoice-processing/README.md) | Reduce manual invoice entry and flag anomalies | OCR handoff contract, validation, duplicate key, review flags |
-| [AI Recruitment Automation](projects/ai-recruitment-automation/README.md) | Structure candidate screening for recruiter review | CV text intake, skills matching, human review safeguards |
-| [Crypto Portfolio Tracker](projects/crypto-portfolio-tracker/README.md) | Track spot holdings and price alerts | Trade intake, validation, PostgreSQL schema, read-only design |
+| [AI Customer Support](projects/ai-customer-support/README.md) | Triage customer messages and escalate urgent cases | Webhook, rule-based triage, AI/agent integration pending |
+| [E-commerce Order Automation](projects/ecommerce-order-automation/README.md) | Normalize orders and prepare fulfillment decisions | Webhook, order validation, inventory integration pending |
+| [Website Monitoring](projects/website-monitoring/README.md) | Detect availability and performance incidents | Webhook result evaluator; scheduled probes pending |
+| [Intelligent Invoice Processing](projects/intelligent-invoice-processing/README.md) | Reduce manual invoice entry and flag anomalies | OCR-result validator, duplicate key, review flags |
+| [AI Recruitment Automation](projects/ai-recruitment-automation/README.md) | Structure candidate screening for recruiter review | CV text intake, rule-based skills match; AI/ATS pending |
+| [Crypto Portfolio Tracker](projects/crypto-portfolio-tracker/README.md) | Track spot holdings and price alerts | Trade intake and validation; pricing/P&L/alerts pending |
 
 ## Project standards
 
