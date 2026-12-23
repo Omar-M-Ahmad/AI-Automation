@@ -1,0 +1,21 @@
+# Original private workflow
+/Lead Management Automation.json
+
+# Local n8n Docker environment
+/n8n/
+
+# Secrets
+.env
+.env.*
+!.env.example
+credentials/
+*.pem
+*.key
+*.p12
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
+.n8n/
