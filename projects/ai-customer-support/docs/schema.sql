@@ -1,12 +1,3 @@
-CREATE TABLE support_conversations (
-  id BIGSERIAL PRIMARY KEY,
-  conversation_id TEXT NOT NULL,
-  customer_id TEXT,
-  message TEXT NOT NULL,
-  category TEXT NOT NULL,
-  priority TEXT NOT NULL CHECK (priority IN ('low','normal','high')),
-  requires_human BOOLEAN NOT NULL DEFAULT FALSE,
-  status TEXT NOT NULL DEFAULT 'open',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX support_conversations_lookup_idx ON support_conversations (conversation_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS support_conversations(id BIGSERIAL PRIMARY KEY,conversation_id TEXT NOT NULL,customer_id TEXT,message TEXT NOT NULL,category TEXT NOT NULL,priority TEXT NOT NULL CHECK(priority IN('low','normal','high')),requires_human BOOLEAN NOT NULL,ai_reply TEXT,status TEXT NOT NULL DEFAULT 'open',created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS support_conv_lookup ON support_conversations(conversation_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS support_handoffs(id BIGSERIAL PRIMARY KEY,conversation_id TEXT NOT NULL,reason TEXT NOT NULL,priority TEXT NOT NULL,payload JSONB NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());

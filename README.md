@@ -1,48 +1,49 @@
-# AI Automation Portfolio
+# AI Automation
 
-A collection of practical business automation systems built with n8n, APIs, AI integration patterns, and PostgreSQL data models.
+A private collection of practical workflow automation projects built with **n8n**.
 
-> Each project includes an importable workflow core and implementation documentation. Provider credentials and production integrations must be configured and tested in the target environment; the repository does not claim that external accounts are pre-connected.
+Each project is maintained in its own directory and includes an importable workflow export, project documentation, setup instructions, and visual references.
 
 ## Projects
 
-| Project | Business problem | Core capabilities |
-|---|---|---|
-| [Lead Management](projects/lead-management-automation/README.md) | Capture and prioritize incoming leads | n8n Form, routing, Data Table, Telegram |
-| [AI Customer Support](projects/ai-customer-support/README.md) | Triage customer messages and escalate urgent cases | Webhook, rule-based triage, AI/agent integration pending |
-| [E-commerce Order Automation](projects/ecommerce-order-automation/README.md) | Normalize orders and prepare fulfillment decisions | Webhook, order validation, inventory integration pending |
-| [Website Monitoring](projects/website-monitoring/README.md) | Detect availability and performance incidents | Webhook result evaluator; scheduled probes pending |
-| [Intelligent Invoice Processing](projects/intelligent-invoice-processing/README.md) | Reduce manual invoice entry and flag anomalies | OCR-result validator, duplicate key, review flags |
-| [AI Recruitment Automation](projects/ai-recruitment-automation/README.md) | Structure candidate screening for recruiter review | CV text intake, rule-based skills match; AI/ATS pending |
-| [Crypto Portfolio Tracker](projects/crypto-portfolio-tracker/README.md) | Track spot holdings and price alerts | Trade intake and validation; pricing/P&L/alerts pending |
+### Lead Management Automation
 
-## Project standards
+Collects customer service requests, classifies them by service type, assigns priority, stores leads in an n8n Data Table, and sends Telegram notifications.
 
-Every project should contain:
+[Open project documentation](projects/lead-management-automation/README.md)
 
-- `workflow.json`: sanitized, importable n8n workflow.
-- `README.md`: business problem, solution, requirements, and limitations.
-- `docs/architecture.md`: workflow and trust-boundary design.
-- `docs/setup.md`: import and test instructions.
-- `docs/schema.sql`: PostgreSQL data model where persistence is required.
+![Lead Management Automation overview](projects/lead-management-automation/screenshots/project-overview.svg)
 
-## Repository structure
+## Repository Structure
 
 ```text
 AI-Automation/
+├── README.md
 ├── docs/
 │   ├── conventions.md
 │   └── security.md
 └── projects/
-    ├── lead-management-automation/
-    ├── ai-customer-support/
-    ├── ecommerce-order-automation/
-    ├── website-monitoring/
-    ├── intelligent-invoice-processing/
-    ├── ai-recruitment-automation/
-    └── crypto-portfolio-tracker/
+    └── lead-management-automation/
+        ├── workflow.json
+        ├── README.md
+        ├── docs/
+        │   ├── architecture.md
+        │   └── setup.md
+        └── screenshots/
+            └── project-overview.svg
 ```
+
+## Adding New Projects
+
+Create a separate directory under `projects/` for every automation. Include:
+
+- `workflow.json`: sanitized n8n workflow export.
+- `README.md`: project purpose, features, and requirements.
+- `docs/`: architecture and setup documentation.
+- `screenshots/`: illustrative images and genuine platform screenshots, clearly distinguished.
 
 ## Security
 
-Never commit credentials, tokens, private webhook URLs, customer records, or exchange trading permissions. Use n8n Credentials, least-privilege database users, webhook signature verification, and documented data retention. See [Security Guidelines](docs/security.md).
+Never commit credentials, API tokens, customer records, private webhook URLs, or environment-specific secrets. See [Security Guidelines](docs/security.md).
+
+The repository is private. Local n8n Docker configuration and the original private workflow export are intentionally excluded.

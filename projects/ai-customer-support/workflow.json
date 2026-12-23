@@ -1,38 +1,122 @@
 {
-  "name": "AI Customer Support System",
+  "name": "AI Customer Support | AI triage and persistence",
   "nodes": [
     {
+      "name": "Inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
       "parameters": {
         "httpMethod": "POST",
-        "path": "ai-customer-support",
+        "path": "support/inbound",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "10000000-0000-4000-8000-000000000001",
-      "name": "Receive event",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
       "position": [
-        240,
+        220,
         300
       ],
-      "webhookId": "REPLACE_ON_IMPORT"
+      "id": "30000000-0000-4000-8000-000000000001",
+      "webhookId": "GENERATE_ON_IMPORT"
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const p = $json.body ?? $json;\nconst message = String(p.message ?? \"\").trim();\nif (!message) throw new Error(\"message is required\");\nconst text = message.toLowerCase();\nconst urgent = /\\b(outage|down|hacked|fraud|urgent|cannot access|security)\\b/.test(text);\nconst billing = /\\b(refund|charge|invoice|payment|billing)\\b/.test(text);\nconst intent = billing ? \"billing\" : urgent ? \"incident\" : \"general\";\nconst escalate = urgent || /\\b(human|agent|manager|complaint)\\b/.test(text);\nreturn [{json:{ok:true,conversationId:String(p.conversationId ?? $execution.id),message,category:intent,priority:urgent?\"high\":\"normal\",requiresHuman:escalate,aiReplySuggested:!escalate,receivedAt:new Date().toISOString(),nextAction:escalate?\"create_agent_ticket\":\"answer_from_approved_knowledge_base\"}}];"
-      },
-      "id": "10000000-0000-4000-8000-000000000002",
-      "name": "Validate and process",
+      "name": "Validate request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;const message=String(p.message??'').trim();if(message.length<3||message.length>10000)throw new Error('message must be 3-10000 characters');return [{json:{conversationId:String(p.conversationId??$execution.id),customerId:p.customerId??null,message,system:'Classify intent as billing, technical, account, delivery, complaint or general. Set priority low/normal/high. Escalate security, fraud, outages, payment disputes, complaints or low confidence. Never invent policy. Return JSON only: category,priority,requiresHuman,confidence,replyDraft,escalationReason.'}}];"
+      },
       "position": [
-        500,
+        460,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000002"
     },
     {
+      "name": "Classify with OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ {model:'gpt-4.1-mini',temperature:0.1,response_format:{type:'json_object'},messages:[{role:'system',content:$json.system},{role:'user',content:$json.message}]} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "position": [
+        700,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "name": "Validate AI output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw=$json.choices?.[0]?.message?.content;if(!raw)throw new Error('LLM returned no content');let a;try{a=JSON.parse(raw)}catch{throw new Error('Invalid LLM JSON')};const s=$('Validate request').item.json;const cats=['billing','technical','account','delivery','complaint','general'];const category=cats.includes(a.category)?a.category:'general';const confidence=Math.max(0,Math.min(1,Number(a.confidence??0)));const requiresHuman=Boolean(a.requiresHuman)||confidence<0.65||category==='complaint';const priority=['low','normal','high'].includes(a.priority)?a.priority:'normal';const replyDraft=String(a.replyDraft??'').slice(0,2500);return [{json:{conversationId:s.conversationId,category,priority,requiresHuman,confidence,replyDraft,escalationReason:String(a.escalationReason??'').slice(0,500),params:[s.conversationId,s.customerId,s.message,category,priority,requiresHuman,replyDraft]}}];"
+      },
+      "position": [
+        960,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000004"
+    },
+    {
+      "name": "Persist conversation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO support_conversations(conversation_id,customer_id,message,category,priority,requires_human,ai_reply) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,conversation_id,status;",
+        "options": {
+          "queryReplacement": "={{ $json.params }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        1220,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000005"
+    },
+    {
+      "name": "Build response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s=$('Validate AI output').item.json;return [{json:{ok:true,conversationId:s.conversationId,category:s.category,priority:s.priority,requiresHuman:s.requiresHuman,confidence:s.confidence,replyDraft:s.requiresHuman?null:s.replyDraft,handoffQueued:s.requiresHuman,status:$json.status??'open'}}];"
+      },
+      "position": [
+        1450,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000006"
+    },
+    {
+      "name": "Return API response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}",
@@ -40,33 +124,74 @@
           "responseCode": 200
         }
       },
-      "id": "10000000-0000-4000-8000-000000000003",
-      "name": "Return result",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
       "position": [
-        760,
+        1500,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000099"
     }
   ],
   "connections": {
-    "Receive event": {
+    "Inbound webhook": {
       "main": [
         [
           {
-            "node": "Validate and process",
+            "node": "Validate request",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate and process": {
+    "Validate request": {
       "main": [
         [
           {
-            "node": "Return result",
+            "node": "Classify with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Validate AI output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI output": {
+      "main": [
+        [
+          {
+            "node": "Persist conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist conversation": {
+      "main": [
+        [
+          {
+            "node": "Build response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build response": {
+      "main": [
+        [
+          {
+            "node": "Return API response",
             "type": "main",
             "index": 0
           }
@@ -76,11 +201,10 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
   },
-  "versionId": "00000000-0000-4000-8000-000000000000",
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
+  "pinData": {},
   "tags": []
 }

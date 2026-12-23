@@ -1,18 +1,4 @@
-CREATE TABLE monitor_checks (
-  id BIGSERIAL PRIMARY KEY,
-  monitor_id TEXT NOT NULL,
-  url TEXT NOT NULL,
-  checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  status_code INTEGER,
-  latency_ms INTEGER,
-  is_up BOOLEAN NOT NULL,
-  error TEXT
-);
-CREATE INDEX monitor_checks_recent_idx ON monitor_checks (monitor_id, checked_at DESC);
-CREATE TABLE monitor_incidents (
-  id BIGSERIAL PRIMARY KEY,
-  monitor_id TEXT NOT NULL,
-  opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  recovered_at TIMESTAMPTZ,
-  last_error TEXT
-);
+CREATE TABLE IF NOT EXISTS monitored_sites(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,url TEXT NOT NULL UNIQUE,expected_status_codes INTEGER[] NOT NULL DEFAULT ARRAY[200],timeout_ms INTEGER NOT NULL DEFAULT 10000,enabled BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS monitor_checks(id BIGSERIAL PRIMARY KEY,site_id BIGINT NOT NULL REFERENCES monitored_sites(id),checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),status_code INTEGER,latency_ms INTEGER,is_up BOOLEAN NOT NULL,error TEXT);
+CREATE INDEX IF NOT EXISTS monitor_checks_recent ON monitor_checks(site_id,checked_at DESC);
+CREATE TABLE IF NOT EXISTS monitor_incidents(id BIGSERIAL PRIMARY KEY,site_id BIGINT NOT NULL REFERENCES monitored_sites(id),opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),recovered_at TIMESTAMPTZ,last_error TEXT);

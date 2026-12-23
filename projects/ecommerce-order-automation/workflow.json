@@ -1,38 +1,73 @@
 {
-  "name": "E-commerce Order Automation",
+  "name": "E-commerce | atomic inventory reservation",
   "nodes": [
     {
+      "name": "Inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
       "parameters": {
         "httpMethod": "POST",
-        "path": "ecommerce-order-automation",
+        "path": "orders/paid",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "10000000-0000-4000-8000-000000000001",
-      "name": "Receive event",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
       "position": [
-        240,
+        220,
         300
       ],
-      "webhookId": "REPLACE_ON_IMPORT"
+      "id": "30000000-0000-4000-8000-000000000001",
+      "webhookId": "GENERATE_ON_IMPORT"
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const p = $json.body ?? $json;\nif (!p.orderId || !Array.isArray(p.items) || p.items.length===0) throw new Error(\"orderId and non-empty items are required\");\nconst items=p.items.map((x)=>({sku:String(x.sku??\"\").trim(),quantity:Number(x.quantity)}));\nif(items.some(x=>!x.sku || !Number.isInteger(x.quantity) || x.quantity<1)) throw new Error(\"Each item needs a SKU and positive integer quantity\");\nconst total=Number(p.total);\nif(!Number.isFinite(total)||total<0) throw new Error(\"total must be a non-negative number\");\nreturn [{json:{ok:true,orderId:String(p.orderId),idempotencyKey:String(p.idempotencyKey??p.orderId),customer:p.customer??{},items,total,currency:String(p.currency??\"USD\").toUpperCase(),paymentStatus:String(p.paymentStatus??\"pending\"),fulfillmentDecision:p.paymentStatus===\"paid\"?\"reserve_inventory\":\"await_payment\",status:p.paymentStatus===\"paid\"?\"ready_to_reserve\":\"payment_pending\",receivedAt:new Date().toISOString()}}];"
-      },
-      "id": "10000000-0000-4000-8000-000000000002",
-      "name": "Validate and process",
+      "name": "Validate paid order",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;if(!p.orderId||!Array.isArray(p.items)||!p.items.length)throw new Error('orderId and items required');if(p.paymentStatus!=='paid')throw new Error('Trusted payment verification required');const items=p.items.map(i=>({sku:String(i.sku??'').trim(),quantity:Number(i.quantity)}));if(items.some(i=>!i.sku||!Number.isInteger(i.quantity)||i.quantity<1))throw new Error('Invalid SKU or quantity');const total=Number(p.total);if(!Number.isFinite(total)||total<0)throw new Error('Invalid total');const key=String(p.idempotencyKey??p.orderId);return [{json:{orderId:String(p.orderId),params:[String(p.orderId),key,JSON.stringify(p.customer??{}),JSON.stringify(items),total,String(p.currency??'USD').toUpperCase()]}}];"
+      },
       "position": [
-        500,
+        480,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000002"
     },
     {
+      "name": "Reserve stock in transaction",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT reserve_order($1,$2,$3::jsonb,$4::jsonb,$5,$6) AS result;",
+        "options": {
+          "queryReplacement": "={{ $json.params }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        800,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003"
+    },
+    {
+      "name": "Format order result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$json.result;return [{json:{ok:r.ok,orderId:r.orderId,status:r.status,duplicate:Boolean(r.duplicate),unavailableSku:r.sku??null,fulfillmentAllowed:r.status==='reserved'}}];"
+      },
+      "position": [
+        1110,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000004"
+    },
+    {
+      "name": "Return API response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}",
@@ -40,33 +75,52 @@
           "responseCode": 200
         }
       },
-      "id": "10000000-0000-4000-8000-000000000003",
-      "name": "Return result",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
       "position": [
-        760,
+        1500,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000099"
     }
   ],
   "connections": {
-    "Receive event": {
+    "Inbound webhook": {
       "main": [
         [
           {
-            "node": "Validate and process",
+            "node": "Validate paid order",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate and process": {
+    "Validate paid order": {
       "main": [
         [
           {
-            "node": "Return result",
+            "node": "Reserve stock in transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve stock in transaction": {
+      "main": [
+        [
+          {
+            "node": "Format order result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format order result": {
+      "main": [
+        [
+          {
+            "node": "Return API response",
             "type": "main",
             "index": 0
           }
@@ -76,11 +130,10 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
   },
-  "versionId": "00000000-0000-4000-8000-000000000000",
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
+  "pinData": {},
   "tags": []
 }
