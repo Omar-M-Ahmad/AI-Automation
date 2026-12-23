@@ -7,7 +7,7 @@ on:
       - "shared/*.workflow.json"
       - ".github/workflows/validate-workflows.yml"
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - "projects/**/workflow.json"
       - "shared/*.workflow.json"
