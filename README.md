@@ -14,6 +14,10 @@ These repositories include importable workflow definitions, database schemas and
 | AI Recruitment | Consent-gated evidence summary and human-review persistence | ATS/recruiter review queue |
 | Crypto Portfolio | Read-only trade ledger and public market snapshots | P&L accounting and threshold alerts |
 
+## Quality gates
+- GitHub Actions validates workflow JSON structure, node IDs/names, and connection targets.
+- GitHub Actions applies all PostgreSQL schemas to PostgreSQL 16 and runs reservation/idempotency smoke tests.
+
 ## Shared operations
 - docs/production-implementation.md
 - docs/credentials-and-secrets.md
