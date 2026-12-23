@@ -1,59 +1,64 @@
 # Lead Management Automation
 
+![Lead Management Automation project overview](screenshots/project-overview.svg)
+
+> The image above is an illustrative project overview, not a screenshot captured from a running n8n instance.
+
 An n8n workflow that automates customer lead collection, classification, prioritization, storage, and Telegram notifications.
 
 ## Overview
 
-This workflow receives customer service requests through an n8n form, classifies each lead based on the requested service, assigns a priority level, stores the information in an n8n Data Table, and sends a Telegram notification.
+The workflow receives customer service requests through an n8n form, classifies each lead based on the requested service, assigns a priority level, stores the information in an n8n Data Table, and sends a Telegram notification.
 
 ## Features
 
 - Customer request collection through an n8n form.
 - Automatic service classification.
-- Dynamic priority assignment.
+- Priority assignment based on the selected service.
 - Lead storage in an n8n Data Table.
-- Telegram notifications.
+- Telegram notification after the lead is stored.
 
 ## Priority Rules
 
-| Requested Service | Priority |
-|---|---|
-| Web Development | High |
-| AI Automation | Normal |
-| Other | Low |
+| Requested Service | Category | Priority |
+|---|---|---|
+| Web Development | Web Development | High |
+| AI Automation | AI Automation | Normal |
+| Other | Other | Low |
 
 ## Workflow Components
 
-1. **Form Trigger:** Collects customer information.
-2. **Switch:** Routes requests based on the selected service.
-3. **Edit Fields:** Assigns the lead category and priority.
-4. **Data Table:** Stores the lead information.
-5. **Telegram:** Sends a notification after storing the lead.
+1. **Form Trigger:** Collects the customer's name, email, phone number, requested service, and request details.
+2. **Switch:** Routes the request according to the selected service.
+3. **Edit Fields:** Assigns the lead category and priority in the matching branch.
+4. **Data Table:** Inserts the lead into the `leads` table with status `New`.
+5. **Telegram:** Sends a notification after the Data Table insertion succeeds.
 
 ## Data Collected
 
-- Full Name
+- Full name
 - Email
-- Phone Number
-- Requested Service
-- Request Details
-- Lead Status
-- Lead Category
+- Phone number
+- Requested service
+- Request details
+- Lead status
+- Lead category
 - Priority
 
 ## Requirements
 
-- An active n8n instance.
-- An n8n Data Table named `leads`.
-- Telegram bot credentials.
+- A running n8n instance with Data Tables available.
+- A Data Table configured with the columns described in [the setup guide](docs/setup.md).
+- Telegram bot credentials and a destination chat ID.
 
 ## Installation
 
 1. Import `workflow.json` into n8n.
-2. Configure the Data Table node.
-3. Connect your Telegram credentials.
-4. Set your Telegram Chat ID.
-5. Test the workflow using all three service options.
+2. Open the **Insert row** node and select your own `leads` Data Table.
+3. Open the **Send a text message** node and configure your Telegram credentials and Chat ID.
+4. Test all three service options and verify the stored records and notifications.
+
+See [Setup Guide](docs/setup.md) and [Workflow Architecture](docs/architecture.md).
 
 ## Project Structure
 
@@ -62,13 +67,16 @@ lead-management-automation/
 ├── workflow.json
 ├── README.md
 ├── docs/
+│   ├── architecture.md
+│   └── setup.md
 └── screenshots/
+    └── project-overview.svg
 ```
 
 ## Screenshots
 
-Screenshots of the workflow and its execution will be added here.
+The repository currently includes an illustrative overview. Actual n8n editor and execution screenshots can be added here later.
 
 ## Security
 
-This workflow export is a sanitized template. Configure your own credentials and environment-specific identifiers after importing it.
+The published workflow is a sanitized template. Credentials and instance-specific identifiers are not included. Configure your own credentials, Data Table reference, and Telegram Chat ID after importing it.
