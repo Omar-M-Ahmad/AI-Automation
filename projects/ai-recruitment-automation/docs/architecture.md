@@ -1,28 +1,21 @@
-# Architecture
+# AI Recruitment Automation — Architecture
 
-## Executable core
+## Data flow
+Consent-gated candidate webhook → CV size and skill checks → OpenAI evidence summary → JSON validation → PostgreSQL human-review record
 
-```mermaid
-flowchart LR
- A[Source application] --> B[Webhook Trigger]
- B --> C[Validate and process]
- C --> D[Respond to Webhook]
-```
-
-## Production topology
-
-```mermaid
-flowchart LR
- A[Source / provider API] --> B[n8n Trigger]
- B --> C[Validation + idempotency]
- C --> D[Business rules / AI adapter]
- D --> E[(PostgreSQL)]
- D --> F[Human review / alerts]
- C --> G[Error workflow + retries]
-```
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
 ## Trust boundaries
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-Treat payloads and extracted content as untrusted. Validate shape and size, restrict credentials, encrypt transport, and log business identifiers rather than secrets. Apply retention and deletion controls appropriate to the data.
-
-Connect a consent-aware application form, secure file storage, PDF text extraction, an LLM for evidence-grounded summaries, PostgreSQL, and an ATS/recruiter review queue. Keep human decision-making and retention controls.
+## Operational limitations
+The flow produces an evidence summary and keyword match, not a hiring decision. Connect an ATS/recruiter queue and define deletion/retention policies.

@@ -1,28 +1,21 @@
-# Architecture
+# Crypto Portfolio Tracker & Alert System — Architecture
 
-## Executable core
+## Data flow
+Manual trade webhook → validation → idempotent PostgreSQL ledger insert → Binance public ticker → persisted market snapshot → response
 
-```mermaid
-flowchart LR
- A[Source application] --> B[Webhook Trigger]
- B --> C[Validate and process]
- C --> D[Respond to Webhook]
-```
-
-## Production topology
-
-```mermaid
-flowchart LR
- A[Source / provider API] --> B[n8n Trigger]
- B --> C[Validation + idempotency]
- C --> D[Business rules / AI adapter]
- D --> E[(PostgreSQL)]
- D --> F[Human review / alerts]
- C --> G[Error workflow + retries]
-```
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
 ## Trust boundaries
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-Treat payloads and extracted content as untrusted. Validate shape and size, restrict credentials, encrypt transport, and log business identifiers rather than secrets. Apply retention and deletion controls appropriate to the data.
-
-Use public market-data endpoints (e.g. exchange ticker API), PostgreSQL, and Telegram alerts. Keep exchange API keys read-only if later importing account data. This project must never place orders or request withdrawal permissions.
+## Operational limitations
+The current flow stores manual trade events and ticker snapshots. Weighted average cost, realized/unrealized P&L, fee/quote-asset normalization and alert evaluation are not implemented. No private exchange API or order endpoint is used.

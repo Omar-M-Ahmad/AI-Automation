@@ -1,49 +1,41 @@
 # AI Recruitment Automation
 
-> Functional core workflow: webhook intake, validation, and deterministic screening/normalization. Provider-specific integrations are intentionally left as documented configuration steps.
+## Business problem
+Recruiters need consistent CV extraction and evidence summaries without opaque or discriminatory automated rejection.
 
-## Problem
+## Implemented n8n workflow
+Consent-gated candidate webhook → CV size and skill checks → OpenAI evidence summary → JSON validation → PostgreSQL human-review record
 
-Recruiters spend time manually extracting CV details and comparing candidates against role requirements.
-
-## Solution
-
-A candidate intake and structured screening pipeline that separates objective eligibility checks from AI-assisted summaries.
-
-- Webhook contract for parsed CV text
-- Required field and consent checks
-- Transparent rule-based qualification signals
-- Structured candidate summary handoff for LLM evaluation
-- Human review required; no automatic rejection
-
-## Workflow
-
-`Webhook → Validate and process → Respond to Webhook`
-
-The imported workflow is executable as a provider-neutral core. It accepts JSON via POST, applies the included business rules, and returns a structured result.
-
-## Requirements
-
-- n8n 1.x with Webhook, Code, and Respond to Webhook nodes.
-- PostgreSQL recommended; schema is in `docs/schema.sql`.
-- Provider credentials and integrations listed below.
-
-## Integrations
-
-Connect a consent-aware application form, secure file storage, PDF text extraction, an LLM for evidence-grounded summaries, PostgreSQL, and an ATS/recruiter review queue. Keep human decision-making and retention controls.
+## Data model
+PostgreSQL objects: candidates. Apply docs/schema.sql before importing/running.
 
 ## Quick start
+1. Apply the SQL schema to a dedicated PostgreSQL database.
+2. Import workflow.json into n8n.
+3. Bind the Postgres credential to every Postgres node.
+4. Create an HTTP Header Auth credential for your OpenAI-compatible provider (Authorization: Bearer API_KEY) and bind it to the HTTP Request node.
+5. Configure Webhook Header Auth or JWT before exposing the production URL.
+6. Follow docs/setup.md, run positive and negative tests, then publish.
 
-1. Import `workflow.json` into n8n.
-2. Save and copy the generated test webhook URL.
-3. POST the sample JSON in `docs/setup.md`.
-4. Verify the response and execution data before activating the production URL.
-5. Add provider nodes, credentials, persistence, retries, and alerts following the architecture guide.
+## Example input
+{
+  "candidateId": "cand-001",
+  "roleId": "frontend-engineer",
+  "candidateName": "Demo Candidate",
+  "consent": true,
+  "cvText": "Frontend developer with JavaScript, React and TypeScript experience.",
+  "requiredSkills": [
+    "JavaScript",
+    "React",
+    "TypeScript"
+  ]
+}
 
-## Reliability and security
+## Limitations
+The flow produces an evidence summary and keyword match, not a hiring decision. Connect an ATS/recruiter queue and define deletion/retention policies.
 
-Validate webhook signatures where supported; use HTTPS; set payload size limits; implement idempotency; use parameterized SQL and least-privilege credentials; configure bounded retries and an Error Trigger workflow. Keep secrets out of exports.
+## Safety
+Explicit consent is required. The AI prompt forbids protected-trait inference and automated rejection. Human review is mandatory.
 
-## Important limitation
-
-The starter workflow does not claim to have connected an LLM, database, ATS, exchange account, or notification provider. Those integrations require credentials and environment-specific configuration. Consequential recruitment decisions require human review. Crypto tracking is read-only and must never place orders.
+## Operations
+Use the shared Error Trigger workflow, bounded retries, parameterized SQL, least-privilege credentials and execution monitoring. Never commit secrets or personal records.

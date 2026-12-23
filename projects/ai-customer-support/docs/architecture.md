@@ -1,36 +1,21 @@
-# Architecture
+# AI Customer Support System — Architecture
 
-## Current executable core
+## Data flow
+Webhook intake → validation → OpenAI structured triage → output validation → PostgreSQL conversation and human-handoff persistence → response
 
-```mermaid
-flowchart LR
-  A[External event / API client] --> B[Webhook Trigger]
-  B --> C[Validate and process]
-  C --> D[Respond to Webhook]
-```
+## Components
+- Trigger: webhook or schedule, depending on the use case.
+- Validation: required fields, types, size limits and business invariants.
+- Integrations: provider API calls are isolated in HTTP Request nodes.
+- Persistence: PostgreSQL schema with unique constraints where applicable.
+- Failure path: shared Error Trigger workflow records failed executions.
 
-The imported workflow deliberately implements a provider-neutral core. It validates the inbound contract and performs deterministic business logic without embedding account-specific credentials.
+## Trust boundaries
+- Treat webhook payloads, uploaded documents and model output as untrusted.
+- Verify provider webhook signatures before processing business-critical events.
+- Keep secrets in n8n Credentials, not exported workflow JSON.
+- Use parameterized SQL values, never string-concatenated SQL.
+- Require human review for consequential customer, finance and hiring decisions.
 
-## Planned production topology
-
-```mermaid
-flowchart LR
-  A[Source integration] --> B[n8n Webhook / Schedule]
-  B --> C[Validation and idempotency]
-  C --> D[Business rules / AI adapter]
-  D --> E[(PostgreSQL)]
-  D --> F[Human review / Notifications]
-  C --> G[Error workflow + retry policy]
-```
-
-## Data and trust boundaries
-
-- Treat all webhook payloads and extracted document text as untrusted input.
-- Validate shape, size, and allowed values before processing.
-- Keep API credentials in n8n Credentials; never return them in webhook responses.
-- Persist only fields needed for the business purpose and define retention/deletion rules.
-- Use human approval for consequential decisions.
-
-## Integrations
-
-Connect a chat/web form webhook, an approved knowledge base retrieval API, an LLM provider with JSON-schema output, PostgreSQL, and a human-agent channel (Telegram/Slack/email).
+## Operational limitations
+The current flow classifies and stores a reply draft and escalation record. It does not retrieve company knowledge, send a customer response, or notify a live agent. Connect approved FAQ/RAG retrieval and a human-agent channel before customer-facing use.

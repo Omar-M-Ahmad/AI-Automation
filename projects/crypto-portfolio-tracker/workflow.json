@@ -1,38 +1,126 @@
 {
-  "name": "Crypto Portfolio Tracker & Alert System",
+  "name": "Spot Portfolio | validated trade ledger and public ticker snapshot",
   "nodes": [
     {
+      "name": "Inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
       "parameters": {
         "httpMethod": "POST",
-        "path": "crypto-portfolio-tracker",
+        "path": "portfolio/trades",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "10000000-0000-4000-8000-000000000001",
-      "name": "Receive event",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
       "position": [
-        240,
+        220,
         300
       ],
-      "webhookId": "REPLACE_ON_IMPORT"
+      "id": "30000000-0000-4000-8000-000000000001",
+      "webhookId": "GENERATE_ON_IMPORT"
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const p=$json.body??$json;\nconst side=String(p.side??\"\").toUpperCase();\nconst qty=Number(p.quantity), price=Number(p.price);\nif(![\"BUY\",\"SELL\"].includes(side)||!p.symbol||!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<=0) throw new Error(\"Valid symbol, BUY/SELL side, positive quantity and price are required\");\nreturn [{json:{ok:true,tradeId:String(p.tradeId??$execution.id),symbol:String(p.symbol).toUpperCase(),side,quantity:qty,price,fee:Number(p.fee??0),executedAt:p.executedAt??new Date().toISOString(),source:\"manual_import\",executionMode:\"read_only_tracker\"}}];"
-      },
-      "id": "10000000-0000-4000-8000-000000000002",
-      "name": "Validate and process",
+      "name": "Validate trade",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;const side=String(p.side??'').toUpperCase(),quantity=Number(p.quantity),price=Number(p.price),fee=Number(p.fee??0);if(!p.tradeId||!p.symbol||!['BUY','SELL'].includes(side)||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<=0||!Number.isFinite(fee)||fee<0)throw new Error('Invalid trade payload');const symbol=String(p.symbol).toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error('Invalid symbol');return [{json:{tradeId:String(p.tradeId),symbol,side,quantity,price,fee,executedAt:p.executedAt??new Date().toISOString(),params:[String(p.tradeId),symbol,side,quantity,price,fee,p.executedAt??new Date().toISOString()]}}];"
+      },
       "position": [
-        500,
+        450,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000002"
     },
     {
+      "name": "Insert trade idempotently",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO spot_trades(external_trade_id,symbol,side,quantity,price,fee,executed_at) VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz) ON CONFLICT(external_trade_id) DO NOTHING RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ $json.params }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        750,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Fetch Binance public ticker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.binance.com/api/v3/ticker/price?symbol=' + $('Validate trade').item.json.symbol }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        1050,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000004",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "name": "Calculate snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=Number($json.price);if(!Number.isFinite(p)||p<=0)throw new Error('Invalid ticker response');const t=$('Validate trade').item.json;return [{json:{symbol:t.symbol,tradeId:t.tradeId,marketPrice:p,tradePrice:t.price,quantity:t.quantity,side:t.side,notional:p*t.quantity,executionMode:'read_only'}}];"
+      },
+      "position": [
+        1350,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000005"
+    },
+    {
+      "name": "Persist market snapshot",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO portfolio_price_snapshots(symbol,price) VALUES($1,$2) RETURNING observed_at;",
+        "options": {
+          "queryReplacement": "={{ [$json.symbol,$json.marketPrice] }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        1640,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000006"
+    },
+    {
+      "name": "Return snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s=$('Calculate snapshot').item.json;return [{json:{ok:true,...s,priceSnapshotSaved:true,warning:'Read-only tracker. No orders are submitted.'}}];"
+      },
+      "position": [
+        1930,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000007"
+    },
+    {
+      "name": "Return API response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}",
@@ -40,33 +128,85 @@
           "responseCode": 200
         }
       },
-      "id": "10000000-0000-4000-8000-000000000003",
-      "name": "Return result",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
       "position": [
-        760,
+        1500,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000099"
     }
   ],
   "connections": {
-    "Receive event": {
+    "Inbound webhook": {
       "main": [
         [
           {
-            "node": "Validate and process",
+            "node": "Validate trade",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate and process": {
+    "Validate trade": {
       "main": [
         [
           {
-            "node": "Return result",
+            "node": "Insert trade idempotently",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert trade idempotently": {
+      "main": [
+        [
+          {
+            "node": "Fetch Binance public ticker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Binance public ticker": {
+      "main": [
+        [
+          {
+            "node": "Calculate snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate snapshot": {
+      "main": [
+        [
+          {
+            "node": "Persist market snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist market snapshot": {
+      "main": [
+        [
+          {
+            "node": "Return snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return snapshot": {
+      "main": [
+        [
+          {
+            "node": "Return API response",
             "type": "main",
             "index": 0
           }
@@ -76,11 +216,10 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
   },
-  "versionId": "00000000-0000-4000-8000-000000000000",
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
+  "pinData": {},
   "tags": []
 }

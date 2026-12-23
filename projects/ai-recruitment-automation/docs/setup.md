@@ -1,41 +1,39 @@
-# Setup and Test
+# Setup and acceptance tests
 
-## Webhook contract
+## Import and configure
+1. Apply docs/schema.sql to PostgreSQL.
+2. Import workflow.json into n8n.
+3. Bind a least-privilege Postgres credential to every Postgres node.
+4. Bind an HTTP Header Auth credential to the OpenAI HTTP Request node. Do not paste API keys into node parameters.
+5. Configure webhook authentication, rate limits and allowed origins/IPs.
+6. Import shared/error-handler.workflow.json, apply shared/error-handler.schema.sql, bind its Postgres credential, publish it, and select it as the error workflow in Settings.
+7. Use the test webhook URL for test events; publish only after acceptance tests pass.
 
-- Method: `POST`
-- Path: `/ai-recruitment-automation`
-- Content-Type: `application/json`
-
-### Sample payload
-
-```json
+## Test input
 {
-  "candidateId": "candidate-demo-1",
+  "candidateId": "cand-001",
   "roleId": "frontend-engineer",
-  "candidateName": "Sample Candidate",
-  "cvText": "Frontend engineer with JavaScript, React, TypeScript and accessibility experience.",
+  "candidateName": "Demo Candidate",
+  "consent": true,
+  "cvText": "Frontend developer with JavaScript, React and TypeScript experience.",
   "requiredSkills": [
     "JavaScript",
     "React",
     "TypeScript"
   ]
 }
-```
 
-## Import and test
+## Negative tests
+- Missing consent and oversized CV.
+- Prompt injection inside CV text.
+- LLM timeout; candidate must remain in human-review flow.
 
-1. Import `workflow.json` into n8n.
-2. Save the workflow and use its test webhook URL.
-3. Send the sample payload with an HTTP client.
-4. Confirm the JSON response and inspect the Code node output.
-5. Test missing fields, invalid values, and duplicate event handling before production.
+## Production readiness
+- Verify every credential and node execution in your own n8n instance.
+- Add webhook signature verification and external rate limiting.
+- Use bounded retries only for idempotent operations.
+- Confirm error workflow execution and alert routing.
+- Redact CVs, invoice documents, customer content and tokens from logs.
 
-## Database
-
-Review `schema.sql` and apply it to a dedicated PostgreSQL database. Add Postgres nodes with credentials stored in n8n Credentials. Use parameterized queries and unique constraints for idempotency.
-
-## Production integrations
-
-Connect a consent-aware application form, secure file storage, PDF text extraction, an LLM for evidence-grounded summaries, PostgreSQL, and an ATS/recruiter review queue. Keep human decision-making and retention controls.
-
-Before production: validate source signatures, add authentication/rate limits, retries and error alerts, define retention policies, and test provider timeouts and database failures.
+## Known limitations
+The flow produces an evidence summary and keyword match, not a hiring decision. Connect an ATS/recruiter queue and define deletion/retention policies.

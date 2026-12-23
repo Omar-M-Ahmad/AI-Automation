@@ -1,38 +1,34 @@
-# Setup and Test
+# Setup and acceptance tests
 
-## Webhook contract
+## Import and configure
+1. Apply docs/schema.sql to PostgreSQL.
+2. Import workflow.json into n8n.
+3. Bind a least-privilege Postgres credential to every Postgres node.
+5. Configure webhook authentication, rate limits and allowed origins/IPs.
+6. Import shared/error-handler.workflow.json, apply shared/error-handler.schema.sql, bind its Postgres credential, publish it, and select it as the error workflow in Settings.
+7. Use the test webhook URL for test events; publish only after acceptance tests pass.
 
-- Method: `POST`
-- Path: `/crypto-portfolio-tracker`
-- Content-Type: `application/json`
-
-### Sample payload
-
-```json
+## Test input
 {
-  "tradeId": "trade-demo-1",
+  "tradeId": "trade-001",
   "symbol": "BTCUSDT",
   "side": "BUY",
   "quantity": 0.01,
   "price": 95000,
   "fee": 0.1
 }
-```
 
-## Import and test
+## Negative tests
+- Duplicate trade ID, invalid symbol, zero quantity and negative fee.
+- Binance 429/5xx and timeout.
+- Verify duplicate ledger event does not create a second trade row.
 
-1. Import `workflow.json` into n8n.
-2. Save the workflow and use its test webhook URL.
-3. Send the sample payload with an HTTP client.
-4. Confirm the JSON response and inspect the Code node output.
-5. Test missing fields, invalid values, and duplicate event handling before production.
+## Production readiness
+- Verify every credential and node execution in your own n8n instance.
+- Add webhook signature verification and external rate limiting.
+- Use bounded retries only for idempotent operations.
+- Confirm error workflow execution and alert routing.
+- Redact CVs, invoice documents, customer content and tokens from logs.
 
-## Database
-
-Review `schema.sql` and apply it to a dedicated PostgreSQL database. Add Postgres nodes with credentials stored in n8n Credentials. Use parameterized queries and unique constraints for idempotency.
-
-## Production integrations
-
-Use public market-data endpoints (e.g. exchange ticker API), PostgreSQL, and Telegram alerts. Keep exchange API keys read-only if later importing account data. This project must never place orders or request withdrawal permissions.
-
-Before production: validate source signatures, add authentication/rate limits, retries and error alerts, define retention policies, and test provider timeouts and database failures.
+## Known limitations
+The current flow stores manual trade events and ticker snapshots. Weighted average cost, realized/unrealized P&L, fee/quote-asset normalization and alert evaluation are not implemented. No private exchange API or order endpoint is used.

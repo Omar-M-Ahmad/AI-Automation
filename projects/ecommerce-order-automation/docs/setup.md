@@ -1,48 +1,42 @@
-# Setup and Test
+# Setup and acceptance tests
 
-## Import
+## Import and configure
+1. Apply docs/schema.sql to PostgreSQL.
+2. Import workflow.json into n8n.
+3. Bind a least-privilege Postgres credential to every Postgres node.
+5. Configure webhook authentication, rate limits and allowed origins/IPs.
+6. Import shared/error-handler.workflow.json, apply shared/error-handler.schema.sql, bind its Postgres credential, publish it, and select it as the error workflow in Settings.
+7. Use the test webhook URL for test events; publish only after acceptance tests pass.
 
-Import `../workflow.json` (or this project's `workflow.json`) into n8n. The workflow is inactive by default. Activate only after testing with the test webhook URL.
-
-## Webhook
-
-- Method: `POST`
-- Path: `/ecommerce-order-automation`
-- Content-Type: `application/json`
-
-### Sample payload
-
-```json
+## Test input
 {
-  "orderId": "ORDER-DEMO-1001",
-  "idempotencyKey": "ORDER-DEMO-1001",
+  "orderId": "ORD-1001",
+  "idempotencyKey": "ORD-1001",
   "paymentStatus": "paid",
+  "customer": {
+    "email": "demo@example.com"
+  },
   "items": [
     {
-      "sku": "SKU-RED-01",
+      "sku": "SKU-001",
       "quantity": 2
     }
   ],
   "total": 49.98,
   "currency": "USD"
 }
-```
 
-## Expected behavior
+## Negative tests
+- Duplicate idempotency key must not reserve twice.
+- Missing SKU or insufficient stock must create backorder without partial stock decrement.
+- Spoofed payment status must be blocked at the trusted source boundary.
 
-The workflow returns a JSON result containing validation status and the project's core business decision. Invalid required fields return an execution error; production APIs should translate validation failures into consistent 4xx responses using an explicit error branch.
+## Production readiness
+- Verify every credential and node execution in your own n8n instance.
+- Add webhook signature verification and external rate limiting.
+- Use bounded retries only for idempotent operations.
+- Confirm error workflow execution and alert routing.
+- Redact CVs, invoice documents, customer content and tokens from logs.
 
-## Database
-
-Review and apply `schema.sql` to a dedicated PostgreSQL database. Add Postgres nodes with credentials selected from n8n Credentials. Use parameterized query values and transactions for multi-row state changes.
-
-## Production integration checklist
-
-Connect Shopify/WooCommerce (or another store) order webhooks, PostgreSQL inventory, payment verification, and shipping/notification APIs. Reserve stock in a database transaction; do not trust client-supplied payment status in production.
-
-- Verify provider signatures and replay protection.
-- Add idempotency constraints and deduplication.
-- Add retry/backoff, timeout, and rate-limit handling.
-- Add an Error Trigger workflow and operator alert.
-- Test success, malformed payload, duplicate event, provider timeout, and database failure paths.
-- Remove demo data and rotate any credentials exposed during development.
+## Known limitations
+Payment status is required but not verified by the workflow. Only invoke this endpoint from a trusted payment/store webhook after signature verification or server-to-server verification. Shipping labels, fulfillment updates and customer notifications are not connected.

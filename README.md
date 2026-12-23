@@ -1,48 +1,28 @@
 # AI Automation Portfolio
 
-A collection of practical business automation systems built with n8n, APIs, AI integration patterns, and PostgreSQL data models.
+Business-focused automation systems built with n8n, REST APIs, AI model integrations and PostgreSQL.
 
-> Each project includes an importable workflow core and implementation documentation. Provider credentials and production integrations must be configured and tested in the target environment; the repository does not claim that external accounts are pre-connected.
+These repositories include importable workflow definitions, database schemas and operational documentation. Credentials are intentionally excluded. Each workflow must be configured and acceptance-tested in the target n8n instance before production.
 
-## Projects
-
-| Project | Business problem | Core capabilities |
+| Project | Implemented workflow | Remaining production adapters |
 |---|---|---|
-| [Lead Management](projects/lead-management-automation/README.md) | Capture and prioritize incoming leads | n8n Form, routing, Data Table, Telegram |
-| [AI Customer Support](projects/ai-customer-support/README.md) | Triage customer messages and escalate urgent cases | Webhook, rule-based triage, AI/agent integration pending |
-| [E-commerce Order Automation](projects/ecommerce-order-automation/README.md) | Normalize orders and prepare fulfillment decisions | Webhook, order validation, inventory integration pending |
-| [Website Monitoring](projects/website-monitoring/README.md) | Detect availability and performance incidents | Webhook result evaluator; scheduled probes pending |
-| [Intelligent Invoice Processing](projects/intelligent-invoice-processing/README.md) | Reduce manual invoice entry and flag anomalies | OCR-result validator, duplicate key, review flags |
-| [AI Recruitment Automation](projects/ai-recruitment-automation/README.md) | Structure candidate screening for recruiter review | CV text intake, rule-based skills match; AI/ATS pending |
-| [Crypto Portfolio Tracker](projects/crypto-portfolio-tracker/README.md) | Track spot holdings and price alerts | Trade intake and validation; pricing/P&L/alerts pending |
+| Lead Management | Lead capture, routing, Data Table and Telegram | Existing project; validate deployment credentials |
+| AI Customer Support | AI triage, confidence checks, conversation and handoff persistence | Knowledge retrieval and live agent notification |
+| E-commerce Orders | Idempotent intake and atomic stock reservation | Trusted payment verification, shipping and customer notifications |
+| Website Monitoring | Scheduled HTTP probes, latency and check history | Incident state transitions and deduplicated alerts |
+| Invoice Processing | OCR-result validation, duplicate detection and finance review | Email/Drive intake and OCR provider |
+| AI Recruitment | Consent-gated evidence summary and human-review persistence | ATS/recruiter review queue |
+| Crypto Portfolio | Read-only trade ledger and public market snapshots | P&L accounting and threshold alerts |
 
-## Project standards
+## Quality gates
+- GitHub Actions validates workflow JSON structure, node IDs/names, and connection targets.
+- GitHub Actions applies all PostgreSQL schemas to PostgreSQL 16 and runs reservation/idempotency smoke tests.
 
-Every project should contain:
-
-- `workflow.json`: sanitized, importable n8n workflow.
-- `README.md`: business problem, solution, requirements, and limitations.
-- `docs/architecture.md`: workflow and trust-boundary design.
-- `docs/setup.md`: import and test instructions.
-- `docs/schema.sql`: PostgreSQL data model where persistence is required.
-
-## Repository structure
-
-```text
-AI-Automation/
-├── docs/
-│   ├── conventions.md
-│   └── security.md
-└── projects/
-    ├── lead-management-automation/
-    ├── ai-customer-support/
-    ├── ecommerce-order-automation/
-    ├── website-monitoring/
-    ├── intelligent-invoice-processing/
-    ├── ai-recruitment-automation/
-    └── crypto-portfolio-tracker/
-```
+## Shared operations
+- docs/production-implementation.md
+- docs/credentials-and-secrets.md
+- shared/error-handler.workflow.json
+- shared/error-handler.schema.sql
 
 ## Security
-
-Never commit credentials, tokens, private webhook URLs, customer records, or exchange trading permissions. Use n8n Credentials, least-privilege database users, webhook signature verification, and documented data retention. See [Security Guidelines](docs/security.md).
+Never commit credentials, private webhook URLs, customer records, CVs or invoice documents. Use n8n Credentials, least-privilege database roles, webhook authentication and documented retention policies.

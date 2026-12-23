@@ -1,0 +1,80 @@
+{
+  "name": "Shared Error Handler | capture workflow failures",
+  "nodes": [
+    {
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        250,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000001"
+    },
+    {
+      "name": "Normalize failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e=$json;return [{json:{workflow:e.workflow?.name??'unknown',executionId:e.execution?.id??null,failedNode:e.execution?.lastNodeExecuted??null,error:e.execution?.error?.message??'Unknown error',occurredAt:new Date().toISOString()}}];"
+      },
+      "position": [
+        540,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000002"
+    },
+    {
+      "name": "Persist failure event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO automation_errors(workflow_name,execution_id,failed_node,error_message,occurred_at) VALUES($1,$2,$3,$4,$5::timestamptz) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow,$json.executionId,$json.failedNode,$json.error,$json.occurredAt] }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        850,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003"
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Normalize failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize failure": {
+      "main": [
+        [
+          {
+            "node": "Persist failure event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "tags": []
+}

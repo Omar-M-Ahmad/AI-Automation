@@ -1,38 +1,73 @@
 {
-  "name": "Intelligent Invoice Processing",
+  "name": "Invoice Processing | OCR result validation and deduplication",
   "nodes": [
     {
+      "name": "Inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
       "parameters": {
         "httpMethod": "POST",
-        "path": "intelligent-invoice-processing",
+        "path": "invoices/extracted",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "10000000-0000-4000-8000-000000000001",
-      "name": "Receive event",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
       "position": [
-        240,
+        220,
         300
       ],
-      "webhookId": "REPLACE_ON_IMPORT"
+      "id": "30000000-0000-4000-8000-000000000001",
+      "webhookId": "GENERATE_ON_IMPORT"
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const p = $json.body ?? $json;\nconst required = [\"vendor\",\"invoiceNumber\",\"invoiceDate\",\"currency\",\"total\"];\nconst missing = required.filter(k => p[k] === undefined || p[k] === null || String(p[k]).trim() === \"\");\nif (missing.length) return [{json:{ok:false,status:\"needs_review\",reason:\"missing_fields\",missing}}];\nconst total = Number(p.total);\nif (!Number.isFinite(total) || total < 0) throw new Error(\"total must be a non-negative number\");\nconst currency = String(p.currency).toUpperCase();\nconst normalized = {vendor:String(p.vendor).trim(),invoiceNumber:String(p.invoiceNumber).trim(),invoiceDate:String(p.invoiceDate),currency,total,subtotal:p.subtotal==null?null:Number(p.subtotal),tax:p.tax==null?null:Number(p.tax),duplicateKey:[String(p.vendor).toLowerCase().trim(),String(p.invoiceNumber).toLowerCase().trim()].join(\":\"),status:\"pending_review\",flags:[]};\nif (total > Number(p.approvalThreshold ?? 5000)) normalized.flags.push(\"approval_required\");\nif (normalized.subtotal!==null && normalized.tax!==null && Math.abs(normalized.subtotal+normalized.tax-total)>0.02) normalized.flags.push(\"totals_mismatch\");\nreturn [{json:{ok:true,...normalized,status:normalized.flags.length?\"needs_review\":\"ready_for_database\"}}];"
-      },
-      "id": "10000000-0000-4000-8000-000000000002",
-      "name": "Validate and process",
+      "name": "Validate OCR payload",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$json.body??$json;const req=['vendor','invoiceNumber','invoiceDate','currency','total'];const missing=req.filter(k=>p[k]===undefined||p[k]===null||String(p[k]).trim()==='');if(missing.length)throw new Error('Missing fields: '+missing.join(','));const total=Number(p.total),subtotal=p.subtotal==null?null:Number(p.subtotal),tax=p.tax==null?null:Number(p.tax);if(!Number.isFinite(total)||total<0)throw new Error('Invalid total');const flags=[];if(total>Number(p.approvalThreshold??5000))flags.push('approval_required');if(subtotal!==null&&tax!==null&&Math.abs(subtotal+tax-total)>0.02)flags.push('totals_mismatch');const key=String(p.vendor).trim().toLowerCase()+':'+String(p.invoiceNumber).trim().toLowerCase();return [{json:{params:[String(p.vendor).trim(),String(p.invoiceNumber).trim(),String(p.invoiceDate),String(p.currency).toUpperCase(),subtotal,tax,total,key,JSON.stringify(flags),p.sourceDocumentRef??null]}}];"
+      },
       "position": [
-        500,
+        490,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000002"
     },
     {
+      "name": "Upsert invoice",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH inserted AS (\n INSERT INTO invoices(vendor,invoice_number,invoice_date,currency,subtotal,tax,total,duplicate_key,status,flags,source_document_ref)\n VALUES($1,$2,$3::date,$4,$5,$6,$7,$8,CASE WHEN $9::jsonb='[]'::jsonb THEN 'ready_for_review' ELSE 'needs_review' END,$9::jsonb,$10)\n ON CONFLICT(duplicate_key) DO NOTHING\n RETURNING id,vendor,invoice_number,total,currency,status,flags\n)\nSELECT id,vendor,invoice_number,total,currency,status,flags,FALSE AS duplicate FROM inserted\nUNION ALL\nSELECT id,vendor,invoice_number,total,currency,'duplicate_detected' AS status,flags,TRUE AS duplicate\nFROM invoices WHERE duplicate_key=$8 AND NOT EXISTS (SELECT 1 FROM inserted)\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ $json.params }}",
+          "queryBatching": "single"
+        }
+      },
+      "position": [
+        820,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000003"
+    },
+    {
+      "name": "Return finance decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{ok:true,invoiceId:$json.id,vendor:$json.vendor,invoiceNumber:$json.invoice_number,total:$json.total,currency:$json.currency,status:$json.status,flags:$json.flags,duplicate:Boolean($json.duplicate),requiresApproval:$json.duplicate||$json.status!=='ready_for_review'}}];"
+      },
+      "position": [
+        1140,
+        300
+      ],
+      "id": "30000000-0000-4000-8000-000000000004"
+    },
+    {
+      "name": "Return API response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ $json }}",
@@ -40,33 +75,52 @@
           "responseCode": 200
         }
       },
-      "id": "10000000-0000-4000-8000-000000000003",
-      "name": "Return result",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
       "position": [
-        760,
+        1500,
         300
-      ]
+      ],
+      "id": "30000000-0000-4000-8000-000000000099"
     }
   ],
   "connections": {
-    "Receive event": {
+    "Inbound webhook": {
       "main": [
         [
           {
-            "node": "Validate and process",
+            "node": "Validate OCR payload",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate and process": {
+    "Validate OCR payload": {
       "main": [
         [
           {
-            "node": "Return result",
+            "node": "Upsert invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert invoice": {
+      "main": [
+        [
+          {
+            "node": "Return finance decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return finance decision": {
+      "main": [
+        [
+          {
+            "node": "Return API response",
             "type": "main",
             "index": 0
           }
@@ -76,11 +130,10 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
   },
-  "versionId": "00000000-0000-4000-8000-000000000000",
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
+  "pinData": {},
   "tags": []
 }

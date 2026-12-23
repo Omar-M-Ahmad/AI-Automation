@@ -1,49 +1,36 @@
 # Crypto Portfolio Tracker & Alert System
 
-> Functional core workflow: webhook intake, validation, and deterministic screening/normalization. Provider-specific integrations are intentionally left as documented configuration steps.
+## Business problem
+Spot traders need an auditable trade ledger and current market snapshots without granting automation permission to trade.
 
-## Problem
+## Implemented n8n workflow
+Manual trade webhook → validation → idempotent PostgreSQL ledger insert → Binance public ticker → persisted market snapshot → response
 
-Spot traders often track average entry, current value, and price alerts across spreadsheets and exchange screens.
-
-## Solution
-
-A read-only trade-intake core for a spot portfolio tracker. It validates and normalizes manually entered BUY/SELL events; market-price retrieval, holdings/P&L calculation, and alert evaluation are documented follow-on integrations, not yet implemented in this workflow export.
-
-- Manual trade-event intake; no trading permissions
-- Trade validation and normalized trade-event output
-- Market-price API adapter contract
-- Configurable threshold alerts
-- Portfolio snapshots and audit trail
-
-## Workflow
-
-`Webhook → Validate and process → Respond to Webhook`
-
-The imported workflow is executable as a provider-neutral core. It accepts JSON via POST, applies the included business rules, and returns a structured result.
-
-## Requirements
-
-- n8n 1.x with Webhook, Code, and Respond to Webhook nodes.
-- PostgreSQL recommended; schema is in `docs/schema.sql`.
-- Provider credentials and integrations listed below.
-
-## Integrations
-
-Add public market-data HTTP requests (e.g. exchange ticker API), PostgreSQL queries for weighted holdings and realized/unrealized P&L, and Telegram threshold alerts. Keep exchange API keys read-only if later importing account data. This project must never place orders or request withdrawal permissions.
+## Data model
+PostgreSQL objects: spot_trades, portfolio_price_snapshots, price_alerts. Apply docs/schema.sql before importing/running.
 
 ## Quick start
+1. Apply the SQL schema to a dedicated PostgreSQL database.
+2. Import workflow.json into n8n.
+3. Bind the Postgres credential to every Postgres node.
+5. Configure Webhook Header Auth or JWT before exposing the production URL.
+6. Follow docs/setup.md, run positive and negative tests, then publish.
 
-1. Import `workflow.json` into n8n.
-2. Save and copy the generated test webhook URL.
-3. POST the sample JSON in `docs/setup.md`.
-4. Verify the response and execution data before activating the production URL.
-5. Add provider nodes, credentials, persistence, retries, and alerts following the architecture guide.
+## Example input
+{
+  "tradeId": "trade-001",
+  "symbol": "BTCUSDT",
+  "side": "BUY",
+  "quantity": 0.01,
+  "price": 95000,
+  "fee": 0.1
+}
 
-## Reliability and security
+## Limitations
+The current flow stores manual trade events and ticker snapshots. Weighted average cost, realized/unrealized P&L, fee/quote-asset normalization and alert evaluation are not implemented. No private exchange API or order endpoint is used.
 
-Validate webhook signatures where supported; use HTTPS; set payload size limits; implement idempotency; use parameterized SQL and least-privilege credentials; configure bounded retries and an Error Trigger workflow. Keep secrets out of exports.
+## Safety
+Read-only public market data only. Never add trade or withdrawal permissions.
 
-## Important limitation
-
-The starter workflow does not claim to have connected an LLM, database, ATS, exchange account, or notification provider. Those integrations require credentials and environment-specific configuration. Consequential recruitment decisions require human review. Crypto tracking is read-only and must never place orders.
+## Operations
+Use the shared Error Trigger workflow, bounded retries, parameterized SQL, least-privilege credentials and execution monitoring. Never commit secrets or personal records.

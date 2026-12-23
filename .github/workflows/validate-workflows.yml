@@ -1,0 +1,106 @@
+name: Validate n8n workflows
+
+on:
+  pull_request:
+    paths:
+      - "projects/**/workflow.json"
+      - "shared/*.workflow.json"
+      - ".github/workflows/validate-workflows.yml"
+  push:
+    branches: ['**']
+    paths:
+      - "projects/**/workflow.json"
+      - "shared/*.workflow.json"
+      - ".github/workflows/validate-workflows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate workflow JSON and graph integrity
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const roots = ['projects', 'shared'];
+          const files = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (entry.isFile() && (entry.name === 'workflow.json' || entry.name.endsWith('.workflow.json'))) files.push(full);
+            }
+          }
+          for (const root of roots) if (fs.existsSync(root)) walk(root);
+
+          if (files.length < 7) {
+            console.error(`Expected at least 7 workflow JSON files (6 projects + shared handler), found ${files.length}`);
+            process.exit(1);
+          }
+
+          const errors = [];
+          for (const file of files.sort()) {
+            let workflow;
+            try {
+              workflow = JSON.parse(fs.readFileSync(file, 'utf8'));
+            } catch (error) {
+              errors.push(`${file}: invalid JSON: ${error.message}`);
+              continue;
+            }
+
+            if (!Array.isArray(workflow.nodes) || workflow.nodes.length === 0) {
+              errors.push(`${file}: nodes must be a non-empty array`);
+              continue;
+            }
+
+            const ids = new Set();
+            const names = new Set();
+            for (const node of workflow.nodes) {
+              if (!node.id || typeof node.id !== 'string') errors.push(`${file}: node has missing/invalid id`);
+              else if (ids.has(node.id)) errors.push(`${file}: duplicate node id ${node.id}`);
+              else ids.add(node.id);
+
+              if (!node.name || typeof node.name !== 'string') errors.push(`${file}: node has missing/invalid name`);
+              else if (names.has(node.name)) errors.push(`${file}: duplicate node name ${node.name}`);
+              else names.add(node.name);
+
+              if (!node.type || typeof node.type !== 'string') errors.push(`${file}: node ${node.name || node.id} has no type`);
+              if (node.credentials && Object.values(node.credentials).some(c => JSON.stringify(c).match(/(password|token|secret|api[_-]?key)\s*[:=]\s*["'][^"']{8,}/i))) {
+                errors.push(`${file}: possible embedded credential in node ${node.name}`);
+              }
+            }
+
+            const knownNames = new Set(workflow.nodes.map(n => n.name));
+            for (const [source, outputs] of Object.entries(workflow.connections || {})) {
+              if (!knownNames.has(source)) errors.push(`${file}: connection source "${source}" does not exist`);
+              for (const connections of Object.values(outputs || {})) {
+                if (!Array.isArray(connections)) continue;
+                for (const targets of connections) {
+                  if (!Array.isArray(targets)) continue;
+                  for (const target of targets) {
+                    if (!knownNames.has(target.node)) errors.push(`${file}: connection target "${target.node}" does not exist`);
+                  }
+                }
+              }
+            }
+
+            console.log(`Validated ${file} (${workflow.nodes.length} nodes)`);
+          }
+
+          if (errors.length) {
+            console.error('\nValidation failures:');
+            for (const error of errors) console.error(`- ${error}`);
+            process.exit(1);
+          }
+          console.log(`\nAll ${files.length} discovered workflow files passed structural validation.`);
+          NODE

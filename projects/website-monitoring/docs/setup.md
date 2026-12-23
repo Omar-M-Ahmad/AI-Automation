@@ -1,45 +1,27 @@
-# Setup and Test
+# Setup and acceptance tests
 
-## Import
+## Import and configure
+1. Apply docs/schema.sql to PostgreSQL.
+2. Import workflow.json into n8n.
+3. Bind a least-privilege Postgres credential to every Postgres node.
+5. Configure webhook authentication, rate limits and allowed origins/IPs.
+6. Import shared/error-handler.workflow.json, apply shared/error-handler.schema.sql, bind its Postgres credential, publish it, and select it as the error workflow in Settings.
+7. Use the test webhook URL for test events; publish only after acceptance tests pass.
 
-Import `../workflow.json` (or this project's `workflow.json`) into n8n. The workflow is inactive by default. Activate only after testing with the test webhook URL.
+## Test input
+Schedule-triggered. Seed monitored_sites using docs/seed.sql.
 
-## Webhook
+## Negative tests
+- 200, 500, timeout, redirect and disabled site.
+- Database outage and long-running endpoint.
+- Verify measured latency and site ID in each check.
 
-- Method: `POST`
-- Path: `/website-monitoring`
-- Content-Type: `application/json`
+## Production readiness
+- Verify every credential and node execution in your own n8n instance.
+- Add webhook signature verification and external rate limiting.
+- Use bounded retries only for idempotent operations.
+- Confirm error workflow execution and alert routing.
+- Redact CVs, invoice documents, customer content and tokens from logs.
 
-### Sample payload
-
-```json
-{
-  "monitorId": "homepage",
-  "url": "https://example.com",
-  "statusCode": 200,
-  "latencyMs": 184,
-  "expectedStatus": [
-    200
-  ],
-  "thresholdMs": 3000
-}
-```
-
-## Expected behavior
-
-The workflow returns a JSON result containing validation status and the project's core business decision. Invalid required fields return an execution error; production APIs should translate validation failures into consistent 4xx responses using an explicit error branch.
-
-## Database
-
-Review and apply `schema.sql` to a dedicated PostgreSQL database. Add Postgres nodes with credentials selected from n8n Credentials. Use parameterized query values and transactions for multi-row state changes.
-
-## Production integration checklist
-
-Configure monitor targets, Schedule Trigger, HTTP Request checks, PostgreSQL persistence, and Telegram/email alerts. Add retry/backoff and alert deduplication before production use.
-
-- Verify provider signatures and replay protection.
-- Add idempotency constraints and deduplication.
-- Add retry/backoff, timeout, and rate-limit handling.
-- Add an Error Trigger workflow and operator alert.
-- Test success, malformed payload, duplicate event, provider timeout, and database failure paths.
-- Remove demo data and rotate any credentials exposed during development.
+## Known limitations
+The workflow records availability and latency history. Incident open/close transitions, deduplicated alerts, recovery messages, TLS expiry checks and content assertions are not wired yet.
