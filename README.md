@@ -1,20 +1,27 @@
 # AI Automation
 
-A collection of practical automation projects built with n8n.
+A private collection of practical workflow automation projects built with **n8n**.
+
+Each project is maintained in its own directory and includes an importable workflow export, project documentation, setup instructions, and visual references.
 
 ## Projects
 
 ### Lead Management Automation
 
-An automated lead management workflow that collects customer requests, classifies services, assigns priorities, stores leads, and sends Telegram notifications.
+Collects customer service requests, classifies them by service type, assigns priority, stores leads in an n8n Data Table, and sends Telegram notifications.
 
-[View Project Documentation](projects/lead-management-automation/README.md)
+[Open project documentation](projects/lead-management-automation/README.md)
+
+![Lead Management Automation overview](projects/lead-management-automation/screenshots/project-overview.svg)
 
 ## Repository Structure
 
 ```text
 AI-Automation/
 ├── README.md
+├── docs/
+│   ├── conventions.md
+│   └── security.md
 └── projects/
     └── lead-management-automation/
         ├── workflow.json
@@ -23,12 +30,20 @@ AI-Automation/
         │   ├── architecture.md
         │   └── setup.md
         └── screenshots/
+            └── project-overview.svg
 ```
 
 ## Adding New Projects
 
-Each automation project has its own directory under projects/, containing its workflow export, documentation, and screenshots.
+Create a separate directory under `projects/` for every automation. Include:
+
+- `workflow.json`: sanitized n8n workflow export.
+- `README.md`: project purpose, features, and requirements.
+- `docs/`: architecture and setup documentation.
+- `screenshots/`: illustrative images and genuine platform screenshots, clearly distinguished.
 
 ## Security
 
-Workflow exports must not contain credentials, API tokens, or private information.
+Never commit credentials, API tokens, customer records, private webhook URLs, or environment-specific secrets. See [Security Guidelines](docs/security.md).
+
+The repository is private. Local n8n Docker configuration and the original private workflow export are intentionally excluded.
