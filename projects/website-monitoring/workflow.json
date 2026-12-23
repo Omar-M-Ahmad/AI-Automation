@@ -1,0 +1,86 @@
+{
+  "name": "Website Monitoring & Incident Alerting",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-monitoring",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "Receive event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "REPLACE_ON_IMPORT"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $json;\nconst url=String(p.url??\"\").trim();\nif(!/^https:\\/\\//i.test(url)) throw new Error(\"Only HTTPS monitor URLs are accepted\");\nconst status=Number(p.statusCode??0);\nconst latency=Number(p.latencyMs??0);\nconst expected=Array.isArray(p.expectedStatus)?p.expectedStatus:[200];\nconst up=expected.includes(status) && p.error==null;\nreturn [{json:{monitorId:String(p.monitorId??url),url,checkedAt:new Date().toISOString(),statusCode:status,latencyMs:latency,up,incidentEvent:up?\"healthy\":\"incident\",error:p.error??null,thresholdMs:Number(p.thresholdMs??3000),slow:latency>Number(p.thresholdMs??3000)}}];"
+      },
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "Validate and process",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive event": {
+      "main": [
+        [
+          {
+            "node": "Validate and process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and process": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
